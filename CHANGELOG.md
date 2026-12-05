@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project aims to follow
 Semantic Versioning.
 
+## [0.52.3] - 2026-12-05
+### Added
+- **A release says what its APKs are, in a file instead of a page.** The APK job writes `feed.json`
+  (the tag's version, when it was built, a link to the notes, and for each APK its url, sha256 and
+  size) and `sha256sums.txt`, and attaches both to the release alongside the two APKs. A script can
+  check what it downloaded without opening the release page; the keys are the ones upstream's
+  `feed.json` uses, narrowed to what this fork builds - no `installers`, no `packs`, and nothing
+  signed, because upstream's Ed25519 signature is read by a verifier this fork does not ship.
+
 ## [0.52.2] - 2026-12-05
 ### Added
 - **The Android app has the agent's tools in front of it.** The chat screen now shows what the engine
