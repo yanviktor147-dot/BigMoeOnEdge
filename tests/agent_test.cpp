@@ -727,7 +727,12 @@ static void confinement_tests() {
 
 static void classifier_tests() {
     for (const char * c : {"ls -la", "cat a.txt | grep -n foo | head -3", "find . -name '*.cpp'", "rg TODO src",
-                           "wc -l a b", "pwd", "grep -rn \"a b\" .", "sort -r names.txt", "sort --reverse names.txt"})
+                           "wc -l a b", "pwd", "grep -rn \"a b\" .", "sort -r names.txt", "sort --reverse names.txt",
+                           // Android: one binary for four hundred programs, and its name is toybox. The
+                           // applet decides, and the applet is judged by the rules above.
+                           "toybox ls -la", "toybox cat a.txt", "busybox grep -n foo a.txt",
+                           "toybox cat a.txt | toybox head -3", "toybox find . -name '*.cpp'",
+                           "toybox wc -l a b", "toybox sort -r names.txt"})
         check(is_read_only_command(c), std::string("reads only: ") + c);
     for (const char * c : {"rm -rf build",
                            "ls > out.txt",
@@ -762,7 +767,20 @@ static void classifier_tests() {
                            "",
                            "git diff --output=x",
                            "date -s 2020",
-                           "sed -n 1p a"})
+                           "sed -n 1p a",
+                           // A toybox that names no applet, names one this list cannot vouch for, or is
+                           // handed an option instead of an applet: still a question, as always.
+                           "toybox",
+                           "toybox --version",
+                           "toybox rm x",
+                           "toybox -h ls",
+                           "busybox sh -c 'rm x'",
+                           "toybox find . -delete",
+                           "toybox sort -o out in",
+                           "toybox cat /etc/passwd",
+                           "busybox",
+                           "busybox sed -n 1p a",
+                           "busybox chmod +x a"})
         check(!is_read_only_command(c), std::string("may change something: ") + c);
     // A read that may leave the workspace asks, like a change.
     for (const char * c : {"cat ~/.ssh/id_rsa", "cat /etc/passwd", "ls ../other", "grep -r key C:\\Users",

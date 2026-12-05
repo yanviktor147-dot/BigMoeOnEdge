@@ -392,7 +392,12 @@ const char * os_name() {
 }
 
 bool can_run_commands() {
-#if defined(__ANDROID__) || (defined(__APPLE__) && TARGET_OS_IPHONE)
+    // Android runs commands like any Linux: bionic has fork/exec, /system/bin/sh is a shell, and the
+    // POSIX branch of run_command below was written to it (setpgid, /dev/null stdin, poll, a killed
+    // process group). It was refused for the reason iOS refuses - a sandbox that forbids exec - which
+    // is not the sandbox Android is: an app there may start a child of its own, and this app ships
+    // toybox's 400 applets next to it. iOS keeps the refusal.
+#if defined(__APPLE__) && TARGET_OS_IPHONE
     return false;
 #else
     return true;
@@ -611,7 +616,20 @@ std::string find_program(const std::string & program) {
 #else
     // The one environment read beyond the data folder: where the person's programs are.
     const char * path = std::getenv("PATH");
+#if defined(__ANDROID__)
+    // An app on Android is started by zygote, which does not give it the PATH a shell has: exec of
+    // "/system/bin/sh" works, but a later find_program("curl") finds nothing, so LineProcess (the
+    // ACP agents) and curl_fetch would report every program missing. sh sets PATH itself for the
+    // commands it starts, which is why exec_shell_command works without this; every other caller
+    // of find_program goes through this fallback. /system/bin is where toybox, curl and the rest
+    // live on every Android since 5.
+    // Appended, not replaced: a PATH the app was given is the person's answer, and these are the
+    // three places Android's own programs actually sit.
+    std::string dirs = std::string(path ? path : "") +
+                       "/system/bin:/system/xbin:/vendor/bin:/product/bin";
+#else
     std::string dirs = path ? path : "/usr/local/bin:/usr/bin:/bin";
+#endif
     size_t start = 0;
     for (;;) {
         const size_t colon = dirs.find(':', start);

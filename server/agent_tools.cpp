@@ -123,12 +123,22 @@ bool split_words(const std::string & s, std::vector<std::string> & out) {
 
 bool stage_reads_only(const std::vector<std::string> & w) {
     if (w.empty()) return false;
-    const std::string & prog = w[0];
+    std::string prog = w[0];
+    size_t first = 1;
+    // Android has one binary for ls, cat, grep, find and four hundred more: /system/bin/ls is a
+    // symlink to toybox, and "toybox ls" is the same program under another name. Judged as the
+    // applet it names, so a read stays a read there too; an applet not in the list above, or a
+    // toybox option instead of one, still asks.
+    if (prog == "toybox" || prog == "busybox") {
+        if (w.size() < 2 || starts(w[1], "-")) return false;
+        prog = w[1];
+        first = 2;
+    }
     // A path is a program this list cannot vouch for; an assignment changes what a program does.
     if (prog.find('/') != std::string::npos || prog.find('\\') != std::string::npos ||
         prog.find('=') != std::string::npos || !read_only_programs().count(prog))
         return false;
-    for (size_t i = 1; i < w.size(); ++i) {
+    for (size_t i = first; i < w.size(); ++i) {
         const std::string & a = w[i];
         // The command runs in the workspace, but its arguments can name any file: one that may lead
         // out of it (absolute, home, parent, drive) asks, so a read that skips the question stays
