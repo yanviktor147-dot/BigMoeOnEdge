@@ -54,6 +54,7 @@ fun ItemView(
         ChatItem.KIND_USER -> UserMessage(item, editable = !running)
         ChatItem.KIND_ASSISTANT -> AssistantMessage(item, answerAgain = answerAgain, enabled = !running, figures, expectedTokS, nav)
         ChatItem.KIND_NOTICE -> NoticeRow(item)
+        ChatItem.KIND_TOOL -> ToolRow(item)
         else -> {}
     }
 }
@@ -256,4 +257,90 @@ private fun NoticeRow(item: ChatItem) {
             Text(item.text, style = MaterialTheme.typography.bodySmall, color = tokens.text)
         }
     }
+}
+
+/**
+ * One tool call, as docs/agent.md describes it: what is being done, and once it waits for the
+ * person, Approve and Deny. A call that ran opens to what it answered; one about a file opens to
+ * the change it would make before it is approved.
+ */
+@Composable
+private fun ToolRow(item: ChatItem) {
+    var open by rememberSaveable(item.id) { mutableStateOf(false) }
+    val waiting = item.state == ChatItem.TOOL_WAITING
+    val (fg, bg) = when (item.state) {
+        ChatItem.TOOL_WAITING -> tokens.warn to tokens.warnTint
+        ChatItem.TOOL_ERROR -> tokens.err to tokens.errTint
+        ChatItem.TOOL_DENIED -> tokens.muted to tokens.surface2
+        ChatItem.TOOL_DONE -> tokens.ok to tokens.okTint
+        else -> tokens.muted to tokens.surface2
+    }
+    // What opens: the change first (it is what the person is approving), then what it answered.
+    val detail = item.diff.ifEmpty { item.result }
+    Surface(color = bg, shape = Corner, modifier = Modifier.fillMaxWidth(), border = if (waiting) BorderStroke(1.dp, tokens.warn) else null) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().clip(Corner)
+                    .clickable(enabled = detail.isNotEmpty()) { open = !open },
+            ) {
+                ToolIcon(item.tool, fg)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (item.title.isNotEmpty()) item.title else item.tool,
+                        style = MaterialTheme.typography.bodySmall, color = tokens.text,
+                        maxLines = if (open) 4 else 2,
+                    )
+                    val note = when (item.state) {
+                        ChatItem.TOOL_COMPOSING -> if (item.bytes > 0) "Writing the call · ${item.bytes} bytes" else "Writing the call"
+                        ChatItem.TOOL_RUNNING -> "Running"
+                        ChatItem.TOOL_WAITING -> "Waiting for you"
+                        ChatItem.TOOL_DENIED -> "Declined"
+                        ChatItem.TOOL_ERROR -> "Failed"
+                        else -> ""
+                    }
+                    if (note.isNotEmpty()) {
+                        Text(note, style = MaterialTheme.typography.labelSmall, color = fg, fontWeight = LabelWeight)
+                    }
+                }
+                if (item.state == ChatItem.TOOL_COMPOSING || item.state == ChatItem.TOOL_RUNNING) {
+                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = fg)
+                } else if (detail.isNotEmpty()) {
+                    Icon(
+                        if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                        null, tint = tokens.muted, modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            if (waiting) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { Chat.answer(item.id, "deny") }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                        Text("Deny", style = MaterialTheme.typography.labelMedium)
+                    }
+                    Button(onClick = { Chat.answer(item.id, "approve") }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)) {
+                        Text("Approve", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+            if (open && detail.isNotEmpty()) {
+                SelectionContainer {
+                    Text(detail, style = MaterialTheme.typography.bodySmall, color = tokens.text, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+        }
+    }
+}
+
+/** The mark of what a call touches: a file, a command, a search, or the MCP server it goes to. */
+@Composable
+private fun ToolIcon(tool: String, tint: androidx.compose.ui.graphics.Color) {
+    val icon = when (tool) {
+        "write_file", "edit_file" -> Icons.Filled.Edit
+        "read_file", "get_info" -> Icons.Filled.Info
+        "exec_shell_command" -> Icons.Filled.Menu
+        "delete_file" -> Icons.Filled.Delete
+        else -> Icons.Filled.Check
+    }
+    Icon(icon, tool, tint = tint, modifier = Modifier.size(16.dp))
 }

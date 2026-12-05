@@ -120,6 +120,39 @@ class Api(private val baseUrl: String, private val apiKey: String) : Conversatio
     fun systemPrompt(id: String): JSONObject = getJson("/api/conversations/" + seg(id) + "/system", QUICK_MS)
     fun stopConversation(id: String): JSONObject = send("POST", "/api/conversations/" + seg(id) + "/stop", null, SLOW_MS)
 
+    // ── the agent: what this server can do, the folders it may read, a waiting decision ──
+
+    /**
+     * `GET /api/agent`: what the server offers a conversation. `tools` says whether a conversation
+     * may run tools at all, `commands` whether it may also run shell commands (the server decides by
+     * the platform it was built for), `agents` the named agents (empty unless commands are allowed),
+     * and `mcp` the MCP servers it found.
+     */
+    fun agent(): JSONObject = getJson("/api/agent", QUICK_MS)
+
+    /** The folders a conversation may work in: `[{id, name, path}]`. */
+    fun workspaces(): JSONArray = JSONArray(get("/api/workspaces", QUICK_MS))
+
+    /**
+     * Adds the folder at [path] (absolute, and it must exist) as a workspace; [name] defaults to the
+     * folder's own. A folder already there is returned as it is, so this is safe to repeat.
+     */
+    fun addWorkspace(path: String, name: String = ""): JSONObject {
+        val body = JSONObject().put("path", path)
+        if (name.isNotEmpty()) body.put("name", name)
+        return send("POST", "/api/workspaces", body, QUICK_MS)
+    }
+
+    fun removeWorkspace(id: String): JSONObject = send("DELETE", "/api/workspaces/" + seg(id), null, QUICK_MS)
+
+    /**
+     * Answers a tool call that is waiting for the person: `approve` runs it, `deny` tells the model
+     * it was refused. The server holds the run while it waits, so this answers at once and the
+     * outcome arrives as the item's next event.
+     */
+    fun approval(conversation: String, item: String, decision: String): JSONObject =
+        send("POST", "/api/conversations/" + seg(conversation) + "/approval", JSONObject().put("item", item).put("decision", decision), QUICK_MS)
+
     private fun seg(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
     // ── whose server this is ──

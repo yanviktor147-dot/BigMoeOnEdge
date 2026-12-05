@@ -71,9 +71,9 @@ class ServerProcess(private val ctx: Context) {
             "--models-dir", ModelManager.internalModelsDir(ctx).absolutePath,
             "--catalog", stageCatalog(ctx).absolutePath,
             "--api-key-file", writeKeyFile(ctx, apiKey).absolutePath,
-            // A phone is a chat client: its conversations are plain chat, the agent is the
-            // desktop's (docs/agent.md).
-            "--chat-only",
+            // The agent is on: a conversation given a workspace runs tools in it, and the person
+            // approves each change (docs/agent.md). Without a workspace a conversation is plain chat,
+            // so nothing is offered that has nowhere to work.
         )
         if (port > 0) argv += listOf("--port", port.toString())
         // The other places a model can sit: the server lists what they hold and loads it in place.
