@@ -4,6 +4,42 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project aims to follow
 Semantic Versioning.
 
+## [0.52.5] - 2026-12-05
+### Fixed
+- **An app can start a command on the device it ships to.** `can_run_commands()` refused Android for
+  the reason iOS refuses: a sandbox that forbids exec. Android is not that sandbox - bionic has
+  `fork`/`exec`, `/system/bin/sh` is a shell, and the POSIX branch of `run_command` (setpgid,
+  `/dev/null` on stdin, poll, a killed process group) was already written for it. The switch that
+  turned exec off for the whole server is gone, and with it the reason the app could not run anything
+  on the device it ships to. That one flip turns on more than exec: `run_command` is what the shell
+  tool, the workspace tools, MCP's command side and the ACP agents all reach for, so all of them come
+  back at once, and it re-enables the two gates in `http_server.cpp` that read the same switch.
+- **`find_program` appends Android's directories to the `PATH` it was given, and keeps the separator.**
+  An app is started by zygote, which does not give it the `PATH` a shell has. exec of `/system/bin/sh`
+  worked anyway because `sh` sets `PATH` for the commands it starts, which is why the shell tool never
+  needed this - but every other caller (`LineProcess` for ACP agents, `curl_fetch`, MCP) went through
+  `find_program` and got nothing. `/system/bin:/system/xbin:/vendor/bin:/product/bin` is now appended
+  after whatever `PATH` the app inherited: a `PATH` the person supplied is their answer, so it keeps
+  precedence, and an empty `PATH` is treated as absent rather than producing a leading separator.
+  0.52.4's first attempt concatenated the two without the `:`, so an inherited `/data/local/bin`
+  became `/data/local/bin/system/bin` - the last directory of the person's `PATH` glued to Android's
+  first, and the `PATH` itself no longer resolving anything.
+- **The read-only classifier learns the applet form, and does not launder a path through it.**
+  `/system/bin/ls` is a symlink to toybox, so `toybox ls` and `ls` are the same program under two
+  names. Earlier `toybox ls` asked for confirmation while `ls` did not, which is noise that trains
+  people to approve without reading. `stage_reads_only` now unwraps a leading `toybox`/`busybox` to
+  the applet it names and judges that against the same list and the same refusals - so `toybox rm x`,
+  `toybox find . -delete`, `toybox --version` and `busybox sh -c ...` still ask, and `toybox grep -n x .`
+  does not. Unwrapping does not turn `~/.ssh/id_rsa`, an absolute path or `../other` into a read.
+
+### Added
+- **The device's own tests run on the device's own branch.** `command_tests` skips nothing on Android
+  any more, so its echo/exit-code, `pwd`, timeout, stop, background-child, output-cap, `find_program`
+  and `LineProcess` cases actually execute there - which is the point, since that is the device they
+  describe. `classifier_tests` grows eleven ask-cases and seven read-cases for the applet form, plus
+  three pinning the trap the separator bug was an instance of. The whole binary was built with CMake
+  against this tree and run: 366 checks passed, `all agent checks passed`.
+
 ## [0.52.4] - 2026-12-05
 ### Fixed
 - **The APK manifest is called `apk-feed.json`, because `feed.json` was already taken.** 0.52.3
