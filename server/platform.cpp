@@ -625,8 +625,10 @@ std::string find_program(const std::string & program) {
     // live on every Android since 5.
     // Appended, not replaced: a PATH the app was given is the person's answer, and these are the
     // three places Android's own programs actually sit.
-    std::string dirs = std::string(path ? path : "") +
-                       "/system/bin:/system/xbin:/vendor/bin:/product/bin";
+    const char * android_dirs = "/system/bin:/system/xbin:/vendor/bin:/product/bin";
+    // The ':' matters: without it the last directory of an inherited PATH would be glued to
+    // "/system/bin" and the PATH itself would stop resolving.
+    std::string dirs = (path && *path) ? std::string(path) + ":" + android_dirs : android_dirs;
 #else
     std::string dirs = path ? path : "/usr/local/bin:/usr/bin:/bin";
 #endif

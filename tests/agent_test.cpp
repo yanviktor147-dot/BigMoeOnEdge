@@ -726,65 +726,32 @@ static void confinement_tests() {
 }
 
 static void classifier_tests() {
-    for (const char * c : {"ls -la", "cat a.txt | grep -n foo | head -3", "find . -name '*.cpp'", "rg TODO src",
-                           "wc -l a b", "pwd", "grep -rn \"a b\" .", "sort -r names.txt", "sort --reverse names.txt",
-                           // Android: one binary for four hundred programs, and its name is toybox. The
-                           // applet decides, and the applet is judged by the rules above.
-                           "toybox ls -la", "toybox cat a.txt", "busybox grep -n foo a.txt",
-                           "toybox cat a.txt | toybox head -3", "toybox find . -name '*.cpp'",
-                           "toybox wc -l a b", "toybox sort -r names.txt"})
+    for (const char * c :
+         {"ls -la", "cat a.txt | grep -n foo | head -3", "find . -name '*.cpp'", "rg TODO src", "wc -l a b", "pwd",
+          "grep -rn \"a b\" .", "sort -r names.txt", "sort --reverse names.txt",
+          // Android: one binary for four hundred programs, and its name is toybox. The
+          // applet decides, and the applet is judged by the rules above.
+          "toybox ls -la", "toybox cat a.txt", "busybox grep -n foo a.txt", "toybox cat a.txt | toybox head -3",
+          "toybox find . -name '*.cpp'", "toybox wc -l a b", "toybox sort -r names.txt"})
         check(is_read_only_command(c), std::string("reads only: ") + c);
-    for (const char * c : {"rm -rf build",
-                           "ls > out.txt",
-                           "cat a >> b",
-                           "echo $(rm x)",
-                           "echo `rm x`",
-                           "ls; rm x",
-                           "ls && rm x",
-                           "ls & rm x",
-                           "find . -delete",
-                           "find . -exec rm {} +",
-                           "git push",
-                           "git -c core.pager=sh status",
-                           "git",
-                           "git status",
-                           "git diff HEAD~1 -- src",
-                           "git log --oneline -5",
-                           "sort -o out in",
-                           "sort -ro out in",
-                           "sort --o=out in",
-                           "sort --outp=out in",
-                           "sort --compress-program=sh in",
-                           "sort --co=sh in",
-                           "date --s=2020",
-                           "/bin/ls",
-                           "FOO=1 ls",
-                           "rg --pre=sh x",
-                           "tree -o out",
-                           "python script.py",
-                           "cat 'unterminated",
-                           "ls |",
-                           "",
-                           "git diff --output=x",
-                           "date -s 2020",
-                           "sed -n 1p a",
-                           // A toybox that names no applet, names one this list cannot vouch for, or is
-                           // handed an option instead of an applet: still a question, as always.
-                           "toybox",
-                           "toybox --version",
-                           "toybox rm x",
-                           "toybox -h ls",
-                           "busybox sh -c 'rm x'",
-                           "toybox find . -delete",
-                           "toybox sort -o out in",
-                           "toybox cat /etc/passwd",
-                           "busybox",
-                           "busybox sed -n 1p a",
-                           "busybox chmod +x a"})
+    for (const char * c :
+         {"rm -rf build", "ls > out.txt", "cat a >> b", "echo $(rm x)", "echo `rm x`", "ls; rm x", "ls && rm x",
+          "ls & rm x", "find . -delete", "find . -exec rm {} +", "git push", "git -c core.pager=sh status", "git",
+          "git status", "git diff HEAD~1 -- src", "git log --oneline -5", "sort -o out in", "sort -ro out in",
+          "sort --o=out in", "sort --outp=out in", "sort --compress-program=sh in", "sort --co=sh in", "date --s=2020",
+          "/bin/ls", "FOO=1 ls", "rg --pre=sh x", "tree -o out", "python script.py", "cat 'unterminated", "ls |", "",
+          "git diff --output=x", "date -s 2020", "sed -n 1p a",
+          // A toybox that names no applet, names one this list cannot vouch for, or is
+          // handed an option instead of an applet: still a question, as always.
+          "toybox", "toybox --version", "toybox rm x", "toybox -h ls", "busybox sh -c 'rm x'", "toybox find . -delete",
+          "toybox sort -o out in", "toybox cat /etc/passwd", "busybox", "busybox sed -n 1p a", "busybox chmod +x a"})
         check(!is_read_only_command(c), std::string("may change something: ") + c);
     // A read that may leave the workspace asks, like a change.
     for (const char * c : {"cat ~/.ssh/id_rsa", "cat /etc/passwd", "ls ../other", "grep -r key C:\\Users",
-                           "rg --ignore-file=/etc/x key", "head -c 10 ~"})
+                           "rg --ignore-file=/etc/x key", "head -c 10 ~",
+                           // The applet form keeps the arguments' own judgement: unwrapping toybox must not
+                           // launder an absolute path or a parent reference into a read.
+                           "toybox cat ~/.ssh/id_rsa", "busybox ls /", "toybox grep -rn key ../other"})
         check(!is_read_only_command(c), std::string("may read outside the workspace: ") + c);
 }
 
