@@ -183,6 +183,56 @@ jobs:
           [ "$(unzip -l "$APK" | grep -c 'lib/arm64-v8a/libggml-cpu-')" -ge 2 ] || { echo "the CPU backend is not in tiers"; exit 1; }
           if unzip -l "$APK" | grep -q 'lib/arm64-v8a/libOpenCL.so'; then echo "the OpenCL stand-in library is in the APK"; exit 1; fi
 
+      # What the two APKs are, in one file a page or a script can read without asking the API. The keys
+      # are upstream's feed.json ones (version, published, notes, and per artefact url/sha256/size),
+      # narrowed to what this fork actually ships: no packs, no installers, nothing for a platform built
+      # anywhere but here. Nothing is signed (upstream signs its feed with Ed25519): the checksums are
+      # worth what the release page itself is worth, and a signature would only be read by a verifier
+      # that does not exist yet.
+      - name: Write the APK manifest
+        if: github.event_name == 'release' || inputs.upload
+        env:
+          TAG: ${{ needs.tag.outputs.tag }}
+        run: |
+          OUT=examples/android/app/build/outputs/apk/dev
+          python3 - "$OUT" "$TAG" "$GITHUB_REPOSITORY" <<'PY'
+          import datetime, hashlib, json, os, sys
+
+          out, tag, repo = sys.argv[1], sys.argv[2], sys.argv[3]
+          apks, sums = [], []
+          for kind, name, sub in (("release", "app-dev-release.apk", "release"),
+                                  ("debug", "app-dev-debug.apk", "debug")):
+              path = os.path.join(out, sub, name)
+              if not os.path.exists(path):
+                  sys.exit("%s is not there" % path)
+              digest = hashlib.sha256()
+              with open(path, "rb") as apk:
+                  for chunk in iter(lambda: apk.read(1 << 20), b""):
+                      digest.update(chunk)
+              hexdigest = digest.hexdigest()
+              sums.append("%s  %s" % (hexdigest, name))
+              apks.append({
+                  "kind": kind,
+                  "name": name,
+                  "url": "https://github.com/%s/releases/download/%s/%s" % (repo, tag, name),
+                  "sha256": hexdigest,
+                  "size": os.path.getsize(path),
+              })
+          published = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
+          feed = {
+              "version": tag[1:] if tag.startswith("v") else tag,
+              "published": published.isoformat().replace("+00:00", "Z"),
+              "notes": "https://github.com/%s/releases/tag/%s" % (repo, tag),
+              "apks": apks,
+          }
+          with open(os.path.join(out, "feed.json"), "w") as f:
+              json.dump(feed, f, indent=2)
+              f.write("\n")
+          with open(os.path.join(out, "sha256sums.txt"), "w") as f:
+              f.write("\n".join(sums) + "\n")
+          PY
+          cat "$OUT/feed.json" "$OUT/sha256sums.txt"
+
       # A release is created from the tag when there is none: a tag pushed by hand, or a workflow_dispatch
       # that asks for the APKs to go out, is a release too (the branch fork this app is built from has no
       # releases of its own: released by a person, it was the tag on upstream). An existing release is
@@ -203,6 +253,8 @@ jobs:
           gh release upload "$TAG" \
             "$OUT/release/app-dev-release.apk" \
             "$OUT/debug/app-dev-debug.apk" \
+            "$OUT/feed.json" \
+            "$OUT/sha256sums.txt" \
             --clobber
 
       - name: Keep as a workflow artifact (dry run)
