@@ -184,11 +184,17 @@ jobs:
           if unzip -l "$APK" | grep -q 'lib/arm64-v8a/libOpenCL.so'; then echo "the OpenCL stand-in library is in the APK"; exit 1; fi
 
       # What the two APKs are, in one file a page or a script can read without asking the API. The keys
-      # are upstream's feed.json ones (version, published, notes, and per artefact url/sha256/size),
+      # are upstream's feed keys (version, published, notes, and per artefact url/sha256/size),
       # narrowed to what this fork actually ships: no packs, no installers, nothing for a platform built
       # anywhere but here. Nothing is signed (upstream signs its feed with Ed25519): the checksums are
       # worth what the release page itself is worth, and a signature would only be read by a verifier
       # that does not exist yet.
+      #
+      # It is called apk-feed.json and not feed.json on purpose: feed.json in a release belongs to the
+      # desktop updater, which reads it under that name (server/feed.h) and expects a release-host.yml
+      # job to sign those exact bytes into feed.json.sig. An unsigned file with the same name would be
+      # overwritten by that job - or, worse, would overwrite it - and the desktop app would find a feed
+      # whose shape is not its own and no signature next to it. Two files, two names.
       - name: Write the APK manifest
         if: github.event_name == 'release' || inputs.upload
         env:
@@ -225,13 +231,13 @@ jobs:
               "notes": "https://github.com/%s/releases/tag/%s" % (repo, tag),
               "apks": apks,
           }
-          with open(os.path.join(out, "feed.json"), "w") as f:
+          with open(os.path.join(out, "apk-feed.json"), "w") as f:
               json.dump(feed, f, indent=2)
               f.write("\n")
-          with open(os.path.join(out, "sha256sums.txt"), "w") as f:
+          with open(os.path.join(out, "apk-sha256sums.txt"), "w") as f:
               f.write("\n".join(sums) + "\n")
           PY
-          cat "$OUT/feed.json" "$OUT/sha256sums.txt"
+          cat "$OUT/apk-feed.json" "$OUT/apk-sha256sums.txt"
 
       # A release is created from the tag when there is none: a tag pushed by hand, or a workflow_dispatch
       # that asks for the APKs to go out, is a release too (the branch fork this app is built from has no
@@ -253,8 +259,8 @@ jobs:
           gh release upload "$TAG" \
             "$OUT/release/app-dev-release.apk" \
             "$OUT/debug/app-dev-debug.apk" \
-            "$OUT/feed.json" \
-            "$OUT/sha256sums.txt" \
+            "$OUT/apk-feed.json" \
+            "$OUT/apk-sha256sums.txt" \
             --clobber
 
       - name: Keep as a workflow artifact (dry run)

@@ -4,14 +4,28 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project aims to follow
 Semantic Versioning.
 
+## [0.52.4] - 2026-12-05
+### Fixed
+- **The APK manifest is called `apk-feed.json`, because `feed.json` was already taken.** 0.52.3
+  attached its manifest as `feed.json` and `sha256sums.txt`, and `feed.json` is the name the desktop
+  updater reads the release feed under (`server/feed.h`): `release-host.yml` writes those exact bytes
+  and signs them into `feed.json.sig`, and it uploads with `--clobber` like the APK job does. One
+  release therefore had two files claiming one name, and whichever job ran last would have replaced
+  the other's - silently, since the desktop app would then read a feed whose shape is not its own and
+  find no signature beside it. The APK manifest is now `apk-feed.json` and its checksums
+  `apk-sha256sums.txt`; the content is unchanged, the keys are still the feed's keys, and the release
+  keeps room for the signed desktop feed it was always going to hold.
+
 ## [0.52.3] - 2026-12-05
 ### Added
-- **A release says what its APKs are, in a file instead of a page.** The APK job writes `feed.json`
+- **A release says what its APKs are, in a file instead of a page.** The APK job writes a manifest
   (the tag's version, when it was built, a link to the notes, and for each APK its url, sha256 and
-  size) and `sha256sums.txt`, and attaches both to the release alongside the two APKs. A script can
+  size) and a checksum list, and attaches both to the release alongside the two APKs. A script can
   check what it downloaded without opening the release page; the keys are the ones upstream's
   `feed.json` uses, narrowed to what this fork builds - no `installers`, no `packs`, and nothing
-  signed, because upstream's Ed25519 signature is read by a verifier this fork does not ship.
+  signed, because upstream's Ed25519 signature is read by a verifier this fork does not ship. (The
+  files were named `feed.json` and `sha256sums.txt` as shipped by 0.52.3; 0.52.4 renamed them, see
+  above.)
 
 ## [0.52.2] - 2026-12-05
 ### Added
