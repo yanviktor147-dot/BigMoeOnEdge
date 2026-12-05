@@ -183,6 +183,10 @@ jobs:
           [ "$(unzip -l "$APK" | grep -c 'lib/arm64-v8a/libggml-cpu-')" -ge 2 ] || { echo "the CPU backend is not in tiers"; exit 1; }
           if unzip -l "$APK" | grep -q 'lib/arm64-v8a/libOpenCL.so'; then echo "the OpenCL stand-in library is in the APK"; exit 1; fi
 
+      # A release is created from the tag when there is none: a tag pushed by hand, or a workflow_dispatch
+      # that asks for the APKs to go out, is a release too (the branch fork this app is built from has no
+      # releases of its own: released by a person, it was the tag on upstream). An existing release is
+      # only added to, which is what a re-run of an older tag does.
       - name: Upload assets to the release
         if: github.event_name == 'release' || inputs.upload
         env:
@@ -190,6 +194,12 @@ jobs:
           TAG: ${{ needs.tag.outputs.tag }}
         run: |
           OUT=examples/android/app/build/outputs/apk/dev
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" \
+              --title "$TAG" \
+              --notes "Android app $TAG, built from the tag by CI." \
+              --verify-tag
+          fi
           gh release upload "$TAG" \
             "$OUT/release/app-dev-release.apk" \
             "$OUT/debug/app-dev-debug.apk" \

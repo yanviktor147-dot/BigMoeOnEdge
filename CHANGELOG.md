@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project aims to follow
 Semantic Versioning.
 
+## [0.52.2] - 2026-12-05
+### Added
+- **The Android app has the agent's tools in front of it.** The chat screen now shows what the engine
+  can do in the running conversation - the tool card each step reports into, the folder the agent
+  works in, and the mode it is held to - instead of a plain text box that gave no sign the engine had
+  an agent at all. The folder and mode chips sit under the message box, where the hand already is: the
+  folder is the workspace the agent reads and writes, "No folder" until one is picked, and the mode
+  decides whether the tools run at all.
+- **The app starts the engine with the agent on.** A release build no longer passes `--chat-only`:
+  conversations are no longer plain chat, and the tools, workspaces and tasks the engine ships are
+  reachable from the app. A settings file that already names a model, a context and a cache is used
+  as it stands.
+
+### Fixed
+- **The tool card imports the four icons it draws** (edit, menu, delete, check), which the Android
+  build refused to compile without.
+
 ## [0.52.1] - 2026-12-05
 
 ### Fixed
