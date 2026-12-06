@@ -346,9 +346,37 @@ jobs:
           # bmoe-cli links the c++_shared STL; ship its runtime from the NDK sysroot.
           cp "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" "$jni/"
           ls -la "$jni"
+      # The same stable release key release-apk.yml signs published APKs with, when the repository
+      # secrets are configured: Gradle then signs both build types with it (app/build.gradle), so an
+      # APK built here installs over the one a user already has. Without this the debug APK carries
+      # the runner's own throwaway debug key and `pm install` rejects it with
+      # INSTALL_FAILED_UPDATE_INCOMPATIBLE - a signature mismatch, not a version problem.
+      # Secrets absent (a fork without them): the build keeps the default debug signing.
+      - name: Materialize the release keystore (when the secrets are configured)
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "RELEASE_KEYSTORE_B64 is not set: the APK stays debug-signed"
+            exit 0
+          fi
+          printf '%s' "$KEYSTORE_B64" | base64 -d > examples/android/bmoe-release.jks
+          printf '%s\n' "storeFile=bmoe-release.jks" "storePassword=$STORE_PASSWORD" \
+            "keyAlias=$KEY_ALIAS" "keyPassword=$KEY_PASSWORD" > examples/android/keystore.properties
+          echo "keystore materialized: $(wc -c < examples/android/bmoe-release.jks) bytes"
       - name: Build debug APK (dev flavor — sideloaded, all-files access)
         working-directory: examples/android
         run: ./gradlew assembleDevDebug --no-daemon
+      # Which key signed it, in the log: a rebuild that silently fell back to the debug key is
+      # visible here instead of in a user's `pm install` error.
+      - name: Report the signing certificate
+        run: |
+          APK=examples/android/app/build/outputs/apk/dev/debug/app-dev-debug.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs "$APK" | grep -i 'certificate SHA-256' || true
       # The skills ride in the APK as assets and the app unpacks them into its data directory; an
       # asset that silently stopped being packaged would leave a phone with no skills at all, so
       # the build fails here instead.
