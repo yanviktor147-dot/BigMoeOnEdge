@@ -671,7 +671,10 @@ object Engine {
 
     /** What does not travel on the stream: the parameter table, the config and the models. */
     private suspend fun refreshStatic() {
-        catching { ParamSpec.parse(api.params()) }.onSuccess { p -> _state.update { it.copy(params = p) } }
+        // The table is the engine's, its words are ours (ParamWords): laid over here, once, so every
+        // screen and the CSV export read the same rows in the device's language.
+        catching { ParamWords.all(ParamSpec.parse(api.params()), words()) }
+            .onSuccess { p -> _state.update { it.copy(params = p) } }
         catching { ConfigState.of(api.config()) }.onSuccess { c -> _state.update { it.copy(config = c) } }
         refreshModels()
         refreshPlan()
