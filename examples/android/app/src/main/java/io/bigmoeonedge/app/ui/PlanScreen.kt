@@ -109,7 +109,10 @@ fun PlanScreen(modifier: Modifier = Modifier, onOpenSetting: (key: String) -> Un
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         buildAnnotatedString {
-                            append(stringResource(R.string.for_prefix))
+                            // AAPT trims the trailing space of the prefix resource, so "For "
+                            // arrives as "For" and the model name would sit flush against it.
+                            val prefix = stringResource(R.string.for_prefix)
+                            append(if (prefix.endsWith(' ')) prefix else "$prefix ")
                             withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(modelName) }
                         },
                         fontSize = 14.sp, modifier = Modifier.weight(1f),
