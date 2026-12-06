@@ -5,6 +5,7 @@ import io.bigmoeonedge.app.data.Conversation
 import io.bigmoeonedge.app.data.ConversationStore
 import io.bigmoeonedge.app.engine.ApiException
 import io.bigmoeonedge.app.engine.Engine
+import io.bigmoeonedge.app.R
 import io.bigmoeonedge.app.engine.catching
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -81,6 +82,9 @@ object Chat {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var appContext: Context? = null
+
+    /** The app strings, for the refusals this object writes itself: unset until [init]. */
+    private fun words(): Text? = appContext?.asText()
     @Volatile private var migrated = false
 
     fun init(ctx: Context) {
@@ -233,14 +237,14 @@ object Chat {
     fun addWorkspace(path: String, onDone: (Workspace?, String?) -> Unit = { _, _ -> }) {
         val p = path.trim()
         if (p.isEmpty()) {
-            onDone(null, "Give the absolute path of a folder.")
+            onDone(null, words()?.get(R.string.give_absolute_folder))
             return
         }
         scope.launch {
             catching { Workspace.of(Engine.api().addWorkspace(p)) }.onSuccess { w ->
                 _state.update { s -> s.copy(workspaces = (s.workspaces.filter { it.id != w.id } + w).sortedBy { it.name.lowercase() }) }
                 onDone(w, null)
-            }.onFailure { onDone(null, it.message ?: "The folder could not be added.") }
+            }.onFailure { onDone(null, it.message ?: words()?.get(R.string.could_not_add_folder)) }
         }
     }
 
@@ -299,7 +303,7 @@ object Chat {
                 val c = ConversationFull.of(Engine.api().conversation(id))
                 _state.update { it.copy(open = c.summary, items = c.items, opening = false) }
             } catch (t: Throwable) {
-                _state.update { it.copy(opening = false, error = t.message ?: "The conversation could not be read.", errorCode = (t as? ApiException)?.code.orEmpty()) }
+                _state.update { it.copy(opening = false, error = t.message ?: words()?.get(R.string.chat_open_failed), errorCode = (t as? ApiException)?.code.orEmpty()) }
             }
         }
     }
@@ -338,7 +342,7 @@ object Chat {
         val up = Engine.current.serverUp
         _state.update {
             it.copy(
-                error = if (up) "Load a model first, from Models." else "The engine is not running.",
+                error = words()?.get(if (up) R.string.load_model_first else R.string.engine_not_running),
                 errorCode = if (up) ApiException.CODE_NO_MODEL else "",
             )
         }

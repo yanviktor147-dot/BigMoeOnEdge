@@ -94,7 +94,7 @@ fun EngineStatusLine(onChat: Boolean, onOpenModels: () -> Unit, onOpenSetting: (
     if (ctx?.warn == true && ctx.dismissKey != dismissed) {
         Surface(color = tokens.warnTint, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(ctx.text(), fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(ctx.text(words), fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 TextButton(shape = Corner, onClick = { onOpenSetting(ctx.key) }, contentPadding = PaddingValues(horizontal = 8.dp)) {
                     Text(stringResource(R.string.fmt_raise, ctx.label), fontSize = 12.sp)
                 }

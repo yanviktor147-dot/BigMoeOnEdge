@@ -471,7 +471,7 @@ object Engine {
     @Volatile private var appContext: Context? = null
 
     /** The app strings, for what the state says about the engine: unset until [attach]. */
-    private fun words(): Text? = appContext?.asText()
+    internal fun words(): Text? = appContext?.asText()
 
     // Each start of the server is a launch with its own number; what a process reports about itself
     // (its exit) counts only while it is still the current launch. A stop moves the number on, so

@@ -731,4 +731,10 @@
     <string name="role_draft">черновая голова</string>
     <string name="role_model">модель</string>
     <string name="role_not_a_model">не модель</string>
+    <string name="fmt_ctx_refused">Запрос отклонён: он не поместился в контекст из %1$d токенов. Агентам нужен %2$d. Повышение отнимает память у кэша экспертов.</string>
+    <string name="fmt_ctx_short">Агентам нужен контекст больше: %1$d токенов, у этой модели %2$d. Повышение отнимает память у кэша экспертов.</string>
+    <string name="load_model_first">Сначала загрузите модель в разделе «Модели».</string>
+    <string name="give_absolute_folder">Укажите абсолютный путь к папке.</string>
+    <string name="connection_lost">Связь с движком потеряна.</string>
+    <string name="chat_open_failed">Не удалось прочитать беседу.</string>
 </resources>

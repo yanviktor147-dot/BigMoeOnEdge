@@ -721,4 +721,10 @@
     <string name="role_draft">draft head</string>
     <string name="role_model">model</string>
     <string name="role_not_a_model">not a model</string>
+    <string name="fmt_ctx_refused">A request was refused: it did not fit the context of %1$d tokens. Coding agents need %2$d. Raising it takes memory from the expert cache.</string>
+    <string name="fmt_ctx_short">Coding agents need a larger context: %1$d tokens, this model has %2$d. Raising it takes memory from the expert cache.</string>
+    <string name="load_model_first">Load a model first, from Models.</string>
+    <string name="give_absolute_folder">Give the absolute path of a folder.</string>
+    <string name="connection_lost">The connection to the engine was lost.</string>
+    <string name="chat_open_failed">The conversation could not be read.</string>
 </resources>

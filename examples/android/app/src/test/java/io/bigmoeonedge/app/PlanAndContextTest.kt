@@ -114,8 +114,8 @@ class PlanAndContextTest {
         val r = contextWarning(refused, table)!!
         assertTrue(r.refused)
         assertTrue(r.dismissKey != w.dismissKey)
-        assertTrue(r.text().startsWith("A request was refused"))
-        assertTrue(w.text().contains("16384") && w.text().contains("4096"))
+        assertTrue(r.text(testText()).startsWith("A request was refused"))
+        assertTrue(w.text(testText()).contains("16384") && w.text(testText()).contains("4096"))
         assertEquals("Context", w.label)
         assertEquals("ctx", w.key)
         // A parameter the table does not have is named by its key; no advice is no warning.

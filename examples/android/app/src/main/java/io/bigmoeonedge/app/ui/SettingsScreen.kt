@@ -29,6 +29,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.bigmoeonedge.app.chat.asText
 import io.bigmoeonedge.app.data.AppPrefs
 import io.bigmoeonedge.app.engine.ConfigState
 import io.bigmoeonedge.app.engine.ContextWarning
@@ -294,6 +295,7 @@ private fun FoldCard(
 @Composable
 private fun ShareSection(open: Boolean, onOpen: (Boolean) -> Unit, port: Int?, ctx: ContextWarning?, onRaise: (String) -> Unit) {
     val context = LocalContext.current
+    val words = remember(context) { context.asText() }
     val clipboard = LocalClipboardManager.current
     var share by remember { mutableStateOf(AppPrefs.shareOnNetwork(context)) }
     var key by remember { mutableStateOf(AppPrefs.apiKey(context)) }
@@ -365,7 +367,7 @@ private fun ShareSection(open: Boolean, onOpen: (Boolean) -> Unit, port: Int?, c
         // line's warning was dismissed.
         if (ctx?.short == true) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(ctx.text(), fontSize = 12.sp, color = warnColor(), modifier = Modifier.weight(1f))
+                Text(ctx.text(words), fontSize = 12.sp, color = warnColor(), modifier = Modifier.weight(1f))
                 TextButton(shape = Corner, onClick = { onRaise(ctx.key) }) { Text(stringResource(R.string.fmt_raise, ctx.label)) }
             }
         }

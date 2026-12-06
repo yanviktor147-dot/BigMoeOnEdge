@@ -1,5 +1,6 @@
 package io.bigmoeonedge.app.engine
 
+import io.bigmoeonedge.app.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,7 +39,7 @@ object Decisions {
         if (!engine.ready) {
             _state.value = DecisionUi(
                 q, options, running = false,
-                error = if (engine.serverUp) "Load a model first, from Models." else "The engine is not running.",
+                error = Engine.words()?.get(if (engine.serverUp) R.string.load_model_first else R.string.engine_not_running),
                 errorCode = if (engine.serverUp) ApiException.CODE_NO_MODEL else "",
             )
             return
@@ -52,7 +53,7 @@ object Decisions {
             } catch (e: ApiException) {
                 DecisionUi(q, options, running = false, error = e.message, errorCode = e.code)
             } catch (t: Throwable) {
-                DecisionUi(q, options, running = false, error = t.message ?: "the connection to the engine was lost")
+                DecisionUi(q, options, running = false, error = t.message ?: Engine.words()?.get(R.string.connection_lost))
             }
             _state.value = next
         }
