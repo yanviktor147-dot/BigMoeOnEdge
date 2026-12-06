@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project aims to follow
 Semantic Versioning.
 
+## [0.52.7] - 2026-12-06
+### Fixed
+- **The 0.52.6 patch now compiles.** `Notification.setSilent` exists only on
+  `NotificationCompat.Builder`, not on the framework `Notification.Builder` the engine service uses,
+  so `:app:compileDevReleaseKotlin` failed with `Unresolved reference 'setSilent'`. The call is
+  dropped: the `IMPORTANCE_LOW` channel already keeps the engine notification quiet, and
+  `setOnlyAlertOnce(true)` already stops it from re-alerting on every text change.
+
 ## [0.52.6] - 2026-12-06
 ### Fixed
 - **The status bar stops saying "downloading" when nothing is downloading.** Two notifications wore the

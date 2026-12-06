@@ -333,7 +333,8 @@ class EngineService : Service() {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
-            .setSilent(true)
+            // setSilent() lives on NotificationCompat.Builder only; the framework Builder has no
+            // such method, and the IMPORTANCE_LOW channel already keeps the notification quiet.
             .build()
     }
 
