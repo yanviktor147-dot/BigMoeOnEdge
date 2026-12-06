@@ -220,7 +220,7 @@ class EngineService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_RESTART -> {
-                startForeground(NOTIF_ID, notification("Restarting the engine…"))
+                startForeground(NOTIF_ID, notification(getString(R.string.engine_notif_restarting)))
                 Engine.serverStopping()
                 lifecycle {
                     stopServer()
@@ -229,7 +229,7 @@ class EngineService : Service() {
                 if (watcher == null) watcher = scope.launch { follow() }
             }
             else -> {
-                startForeground(NOTIF_ID, notification("Starting the engine…"))
+                startForeground(NOTIF_ID, notification(getString(R.string.engine_notif_starting)))
                 lifecycle { startServer() }
                 if (watcher == null) watcher = scope.launch { follow() }
             }
@@ -271,15 +271,17 @@ class EngineService : Service() {
         Engine.state.map { Triple(it.serverUp, it.info?.state, it.info?.generating == true) }
             .distinctUntilChanged()
             .collect { (up, state, generating) ->
-                val text = when {
-                    !up -> "Engine not running"
-                    generating -> "Generating…"
-                    state == "planning" -> "Measuring the phone…"
-                    state == "loading" -> "Loading model…"
-                    state == "ready" -> "Model ready"
-                    state == "error" -> "Engine error"
-                    else -> "Engine ready"
-                }
+                val text = getString(
+                    when {
+                        !up -> R.string.engine_state_not_running
+                        generating -> R.string.engine_state_generating
+                        state == "planning" -> R.string.engine_state_measuring
+                        state == "loading" -> R.string.engine_state_loading
+                        state == "ready" -> R.string.engine_state_ready_model
+                        state == "error" -> R.string.engine_state_error
+                        else -> R.string.engine_state_ready
+                    },
+                )
                 runCatching { notify(text) }
                 if (generating) acquireWake() else releaseWake()
             }
@@ -322,12 +324,12 @@ class EngineService : Service() {
 
     private fun notification(text: String): Notification {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Engine", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.engine_notif_channel), NotificationManager.IMPORTANCE_LOW))
         // The small icon is the engine's own, not the framework's download arrow: that arrow is the
         // download's, and a foreground service that never stops was wearing it for the whole time
         // the app was alive, so a finished download still looked like it was running (#1001).
         return Notification.Builder(this, CHANNEL)
-            .setContentTitle("BigMoeOnEdge")
+            .setContentTitle(getString(R.string.app_name))
             .setContentText(text)
             .setSmallIcon(R.drawable.ic_stat_engine)
             .setOngoing(true)

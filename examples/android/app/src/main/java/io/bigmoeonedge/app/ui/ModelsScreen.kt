@@ -112,7 +112,7 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
         importStatus = stringResource(R.string.importing)
         importFrac = -1f
         scope.launch {
-            SafImport.importGguf(context, uri) { copied, total ->
+            SafImport.importGguf(context, uri, words) { copied, total ->
                 importFrac = if (total > 0) (copied.toFloat() / total).coerceIn(0f, 1f) else -1f
             }.onSuccess { importStatus = null; refreshKey++ }
                 .onFailure { importStatus = null; say(it.message ?: msgImportFailed) }
@@ -475,7 +475,7 @@ private fun CompanionRow(m: LocalModel, onDelete: (() -> Unit)?) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(m.name, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Hint(listOfNotNull(FileRole.label(m.role), gbText(m.bytes), m.arch.ifEmpty { null }, m.folder.ifEmpty { null }?.let { stringResource(R.string.in_folder, it) }).joinToString(" · "))
+            Hint(listOfNotNull(stringResource(FileRole.labelRes(m.role)), gbText(m.bytes), m.arch.ifEmpty { null }, m.folder.ifEmpty { null }?.let { stringResource(R.string.in_folder, it) }).joinToString(" · "))
         }
         if (onDelete != null) TextButton(shape = Corner, onClick = onDelete) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
     }

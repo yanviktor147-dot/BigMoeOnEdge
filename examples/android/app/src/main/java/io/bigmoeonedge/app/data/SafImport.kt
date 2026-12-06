@@ -3,6 +3,8 @@ package io.bigmoeonedge.app.data
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import io.bigmoeonedge.app.R
+import io.bigmoeonedge.app.chat.Text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -24,12 +26,13 @@ object SafImport {
     suspend fun importGguf(
         ctx: Context,
         uri: Uri,
+        text: Text,
         onProgress: (copied: Long, total: Long) -> Unit,
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
             val (displayName, size) = queryNameAndSize(ctx, uri)
             val name = displayName.filter { it.isLetterOrDigit() || it in "._-" }
-            require(name.endsWith(".gguf")) { "please pick a .gguf file" }
+            require(name.endsWith(".gguf")) { text.get(R.string.import_not_gguf) }
 
             // Import into app-internal storage (real f2fs/ext4), not the emulated external dir:
             // O_DIRECT works there, so the streamed model reads back at full speed.
@@ -38,12 +41,12 @@ object SafImport {
             if (finalFile.isFile) return@runCatching finalFile
 
             if (size > 0 && size > dir.usableSpace) {
-                error("not enough free space (need ${size shr 20} MiB)")
+                error(text.get(R.string.fmt_import_no_space, size shr 20))
             }
 
             val part = File(dir, name + PART_SUFFIX)
             try {
-                val input = ctx.contentResolver.openInputStream(uri) ?: error("cannot open the picked file")
+                val input = ctx.contentResolver.openInputStream(uri) ?: error(text.get(R.string.import_cannot_open))
                 input.use { src ->
                     part.outputStream().use { dst ->
                         val buf = ByteArray(1 shl 20)
@@ -58,7 +61,7 @@ object SafImport {
                         dst.flush()
                     }
                 }
-                if (!part.renameTo(finalFile)) error("could not finalize the imported file")
+                if (!part.renameTo(finalFile)) error(text.get(R.string.import_error_finalize))
                 finalFile
             } catch (t: Throwable) {
                 part.delete()

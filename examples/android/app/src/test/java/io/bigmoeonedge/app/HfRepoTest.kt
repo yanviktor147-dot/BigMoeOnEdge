@@ -101,8 +101,8 @@ class HfRepoTest {
         assertEquals(listOf("x-Q4_0.gguf", "old.gguf"), models.map { it.name })
         assertEquals(listOf("mtp-x.gguf", "mmproj-x.gguf"), companions.map { it.name })
         assertFalse(FileRole.isCompanion("")) // an unreadable header is not known to be a companion
-        assertEquals("draft head", FileRole.label("draft"))
-        assertEquals("not a model", FileRole.label("other"))
+        assertEquals("draft head", testText().get(FileRole.labelRes("draft")))
+        assertEquals("not a model", testText().get(FileRole.labelRes("other")))
         assertEquals("2026-07-17", FileRole.isoDate("2026-07-17T13:00:49.000Z"))
         assertEquals("", FileRole.isoDate(""))
 

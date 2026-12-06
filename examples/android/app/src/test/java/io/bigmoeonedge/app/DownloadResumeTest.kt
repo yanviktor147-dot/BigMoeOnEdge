@@ -26,19 +26,19 @@ class DownloadResumeTest {
     @Test
     fun aResumeThatFitsIsNotRefusedForTheWholeModel() {
         // 47 GB model, 33 GB already in the .part, 20 GB free: the remaining 14 GB fit.
-        assertNull(freeSpaceRefusal(bytesStillNeeded(47_000_000_000L, 33_000_000_000L), 20_000_000_000L))
-        assertEquals("needs 14.0 GB more, only 3.0 GB free", freeSpaceRefusal(14_000_000_000L, 3_000_000_000L))
+        assertNull(freeSpaceRefusal(bytesStillNeeded(47_000_000_000L, 33_000_000_000L), 20_000_000_000L, testText()))
+        assertEquals("needs 14.0 GB more, only 3.0 GB free", freeSpaceRefusal(14_000_000_000L, 3_000_000_000L, testText()))
     }
 
     @Test
     fun aDefiniteNoFromTheHostEndsTheDownloadWhereAFailingLineRetries() {
-        for (code in listOf(400, 401, 403, 404, 410)) assertTrue("$code", httpRefusal(code)!!.contains("$code"))
-        for (code in listOf(408, 429, 500, 502, 503, 504, 302)) assertNull("$code", httpRefusal(code))
+        for (code in listOf(400, 401, 403, 404, 410)) assertTrue("$code", httpRefusal(code, testText())!!.contains("$code"))
+        for (code in listOf(408, 429, 500, 502, 503, 504, 302)) assertNull("$code", httpRefusal(code, testText()))
     }
 
     @Test
     fun theLabelMatchesTheWebUi() {
-        assertEquals("Resume (14.2 of 47.0 GB)", resumeLabel(14_230_000_000L, 47_000_000_000L))
+        assertEquals("Resume (14.2 of 47.0 GB)", resumeLabel(14_230_000_000L, 47_000_000_000L, testText()))
     }
 
     @Test

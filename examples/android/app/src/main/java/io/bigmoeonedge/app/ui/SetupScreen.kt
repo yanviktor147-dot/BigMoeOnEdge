@@ -165,7 +165,7 @@ fun SetupScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit, onOpenMod
         if (uri == null) return@rememberLauncherForActivityResult
         importing = -1f
         scope.launch {
-            SafImport.importGguf(context, uri) { copied, all -> importing = if (all > 0) (copied.toFloat() / all).coerceIn(0f, 1f) else -1f }
+            SafImport.importGguf(context, uri, words) { copied, all -> importing = if (all > 0) (copied.toFloat() / all).coerceIn(0f, 1f) else -1f }
                 .onSuccess { importing = null; Engine.refreshModels(); onOpenModels() }
                 .onFailure { importing = null; actionError = it.message ?: errImport }
         }

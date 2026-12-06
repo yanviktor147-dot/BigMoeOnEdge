@@ -260,7 +260,7 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
             if (f.readable) {
                 val lines = buildList {
                     add(stringResource(R.string.fmt_arch, f.arch.ifEmpty { "?" }))
-                    if (FileRole.isCompanion(f.role)) add(stringResource(R.string.fmt_what_it_is, FileRole.label(f.role)))
+                    if (FileRole.isCompanion(f.role)) add(stringResource(R.string.fmt_what_it_is, stringResource(FileRole.labelRes(f.role))))
                     add(if (f.isMoe) stringResource(R.string.fmt_experts, f.nExpert, f.nExpertUsed) else stringResource(R.string.experts_dense))
                     if (f.streamable) {
                         add(stringResource(R.string.fmt_layers, f.nLayer, f.nMoeLayer))

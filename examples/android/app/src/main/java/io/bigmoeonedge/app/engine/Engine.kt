@@ -1,6 +1,9 @@
 package io.bigmoeonedge.app.engine
 
 import io.bigmoeonedge.app.chat.Chat
+import io.bigmoeonedge.app.chat.Text
+import io.bigmoeonedge.app.chat.asText
+import io.bigmoeonedge.app.R
 
 import android.content.Context
 import android.os.SystemClock
@@ -467,6 +470,9 @@ object Engine {
     @Volatile private var recorder: MetricsRecorder? = null
     @Volatile private var appContext: Context? = null
 
+    /** The app strings, for what the state says about the engine: unset until [attach]. */
+    private fun words(): Text? = appContext?.asText()
+
     // Each start of the server is a launch with its own number; what a process reports about itself
     // (its exit) counts only while it is still the current launch. A stop moves the number on, so
     // the exit of the server it stopped, which arrives seconds later, changes nothing.
@@ -548,7 +554,8 @@ object Engine {
         currentLaunch = launches.incrementAndGet()
         client = null
         recorder?.close()
-        _state.update { it.copy(serverUp = false, serverError = "The engine was stopped.", info = null, port = null) }
+        val w = words()
+        _state.update { it.copy(serverUp = false, serverError = w?.get(R.string.engine_stopped), info = null, port = null) }
     }
 
     /**
@@ -561,7 +568,9 @@ object Engine {
     internal fun serverExited(launch: Long, code: Int, stderrTail: String): Boolean {
         if (launch != currentLaunch) return false // a server already stopped or replaced
         recorder?.close()
-        val why = if (code == 0) "The engine stopped." else "The engine process ended (exit $code)."
+        val w = words()
+        val why = (if (code == 0) w?.get(R.string.engine_stopped)
+            else w?.get(R.string.engine_process_ended, code)).orEmpty()
         val tail = stderrTail.trim().takeLast(1500)
         val now = SystemClock.elapsedRealtime()
         val again = code != 0 && serving && (lastCrashRestart == 0L || now - lastCrashRestart > CRASH_RESTART_GAP_MS)
@@ -571,7 +580,7 @@ object Engine {
                 serverUp = false,
                 serverError = if (tail.isEmpty()) why else "$why\n$tail",
                 info = null,
-                crashNote = if (again) "The engine stopped unexpectedly (exit $code) and was started again." else it.crashNote,
+                crashNote = if (again) w?.get(R.string.engine_crash_restarted, code) else it.crashNote,
             )
         }
         return again
@@ -597,13 +606,13 @@ object Engine {
                     // The server holds its port alone and wrote it once bound, so this is not
                     // expected; a conversation is still not handed to it.
                     if (a === client) {
+                        // The port that answers is the one this launch said it listens on.
+                        val port = _state.value.port ?: 0
                         _state.update {
                             it.copy(
                                 serverUp = false,
                                 info = null,
-                                serverError = "Port ${it.port} answers as a server this app did not start, so the " +
-                                    "engine is not used there. Start the engine again; if it persists, choose " +
-                                    "another port under Serve on the network.",
+                                serverError = words()?.get(R.string.engine_foreign_port, port),
                             )
                         }
                     }
@@ -645,12 +654,12 @@ object Engine {
                 if (isNetworkDenied(t)) {
                     // The raw "socket failed: EPERM" says nothing a person can act on, and a retry
                     // cannot succeed until the switch is turned back on: keep polling, slowly.
-                    _state.update { it.copy(serverError = NETWORK_DENIED, networkDenied = true) }
+                    _state.update { it.copy(serverError = words()?.get(R.string.network_denied), networkDenied = true) }
                     backoffMs = 5_000L
                 } else {
                     // Anything else (a key, a policy, a broken stream) is what a person needs to read.
                     val why = t.message?.takeIf { it.isNotBlank() } ?: t.javaClass.simpleName
-                    _state.update { it.copy(serverError = "Engine not reachable: $why", networkDenied = false) }
+                    _state.update { it.copy(serverError = words()?.get(R.string.engine_not_reachable, why), networkDenied = false) }
                 }
             }
             if (_state.value.serverUp) _state.update { it.copy(serverUp = false) }
