@@ -38,6 +38,7 @@ import io.bigmoeonedge.app.data.ModelDownloader
 import io.bigmoeonedge.app.data.ModelManager
 import io.bigmoeonedge.app.data.RowState
 import io.bigmoeonedge.app.data.SafImport
+import io.bigmoeonedge.app.data.label
 import io.bigmoeonedge.app.data.libraryRows
 import io.bigmoeonedge.app.engine.Engine
 import io.bigmoeonedge.app.engine.LocalModel
@@ -104,12 +105,13 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
     val msgForgetFailed = stringResource(R.string.err_forget_failed)
     val msgDownloadStartFailed = stringResource(R.string.err_download_start_failed)
     val msgDeleteFailed = stringResource(R.string.err_delete_failed)
-    val msgEntryMissing = stringResource(R.string.err_entry_missing, "%1$s")
-    val msgCouldNotDelete = stringResource(R.string.snack_could_not_delete, "%1$s")
+    val msgEntryMissing = stringResource(R.string.err_entry_missing, "%1\$s")
+    val msgCouldNotDelete = stringResource(R.string.snack_could_not_delete, "%1\$s")
+    val msgImporting = stringResource(R.string.importing)
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        importStatus = stringResource(R.string.importing)
+        importStatus = msgImporting
         importFrac = -1f
         scope.launch {
             SafImport.importGguf(context, uri, words) { copied, total ->

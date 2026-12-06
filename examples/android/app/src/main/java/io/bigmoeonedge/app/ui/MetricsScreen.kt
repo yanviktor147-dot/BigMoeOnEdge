@@ -244,7 +244,8 @@ private fun FileList(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CsvView(file: File, modifier: Modifier) {
-    val text = remember(LocalContext.current) { LocalContext.current.asText() }
+    val ctx = LocalContext.current
+    val text = remember(ctx) { ctx.asText() }
     val glossary = rememberGlossary()
     // One row per token — thousands at worst, ~112 bytes each — so the whole file fits in memory
     // and there is nothing to gain from streaming it.
@@ -351,7 +352,8 @@ private fun Cell(text: String, bold: Boolean = false) {
 @Composable
 private fun CompareView(fa: File, fb: File, modifier: Modifier) {
     val glossary = rememberGlossary()
-    val text = remember(LocalContext.current) { LocalContext.current.asText() }
+    val ctx = LocalContext.current
+    val text = remember(ctx) { ctx.asText() }
     val a = remember(fa) { Csv.read(fa) }
     val b = remember(fb) { Csv.read(fb) }
     // Only columns both files actually have: plotting a series against a blank is not a comparison.
@@ -444,7 +446,8 @@ private fun rememberGlossary(): ConfigGlossary {
  */
 @Composable
 private fun FullConfig(csv: Csv, accent: Color, changed: Set<String>) {
-    val text = remember(LocalContext.current) { LocalContext.current.asText() }
+    val ctx = LocalContext.current
+    val text = remember(ctx) { ctx.asText() }
     val glossary = rememberGlossary()
     if (csv.info.isEmpty()) {
         Text(stringResource(R.string.no_run_header_file),
