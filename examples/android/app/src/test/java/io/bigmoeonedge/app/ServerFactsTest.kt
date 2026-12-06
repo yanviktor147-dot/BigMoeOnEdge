@@ -163,7 +163,7 @@ class ServerFactsTest {
 
         override fun quan(id: Int, count: Int, vararg args: Any): String {
             val name = pluralIds[id] ?: error("no R.plurals for id $id")
-            val forms = plurals[name] ?: error("no <plurals name="$name">")
+            val forms = plurals[name] ?: error("no <plurals name=\"$name\">")
             val pattern = forms[quantity(locale, count)] ?: forms["other"]
                 ?: error("no plural form of $name for $count")
             return String.format(locale, pattern, *args)

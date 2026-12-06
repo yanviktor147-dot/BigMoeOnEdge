@@ -43,6 +43,17 @@ def stageLicenses = tasks.register('stageLicenses', Copy) {
 }
 preBuild.dependsOn stageLicenses
 
+// The project's skills (skills/<name>/SKILL.md) ride in the APK as assets. The server's bundled
+// skills directory is the one beside its executable, and an APK has no such directory: the app
+// unpacks them into its data directory instead (EngineService.stageSkills), where the server
+// reads the person's skills. Staged under a "skills/" prefix so the asset root keeps only it.
+def skillsAssets = layout.buildDirectory.dir('generated/skillsAssets').get().asFile
+def stageSkills = tasks.register('stageSkills', Copy) {
+    from("$rootDir/../../skills") { into 'skills' }
+    into skillsAssets
+}
+preBuild.dependsOn stageSkills
+
 android {
     // The code's package. The applicationId below stays what it was, so an update installs over
     // the previous build instead of beside it.
@@ -115,7 +126,7 @@ android {
     // along: the APK carries llama.cpp, ggml and the fonts, whose licenses ask for their text.
     sourceSets {
         main {
-            assets.srcDirs += ["$rootDir/../../catalog", licenseAssets]
+            assets.srcDirs += ["$rootDir/../../catalog", licenseAssets, skillsAssets]
         }
     }
 

@@ -61,6 +61,9 @@ class ServerProcess(private val ctx: Context) {
     ) {
         val nativeDir = ctx.applicationInfo.nativeLibraryDir
         val dataDir = dataDir(ctx)
+        // The project's skills, into the directory the server reads them from: nothing else in an
+        // APK can stand where the server's bundled skills sit (beside its executable).
+        stageSkills(ctx)
         // An earlier run's file would name a port that may be another program's by now.
         val portFile = ListenPort.file(ctx).apply { delete() }
         val argv = mutableListOf(
@@ -172,6 +175,31 @@ class ServerProcess(private val ctx: Context) {
             return f
         }
 
+        /**
+         * The project's skills, shipped in the APK as assets, unpacked into the directory the
+         * server reads a person's skills from (`<data-dir>/skills`, server/http_server.cpp).
+         * The server's "bundled" skills live beside its executable and an APK has no such
+         * directory, so without this a phone would have no skills at all. Unpacked on every
+         * start, so an app update brings the new text.
+         */
+        fun stageSkills(ctx: Context) {
+            val root = File(dataDir(ctx), "skills").apply { mkdirs() }
+            fun copy(from: String, into: File) {
+                // A directory lists its children; a file (or a missing path) lists none.
+                val children = runCatching { ctx.assets.list(from) }.getOrNull().orEmpty()
+                if (children.isEmpty()) {
+                    runCatching {
+                        into.parentFile?.mkdirs()
+                        ctx.assets.open(from).use { src ->
+                            into.outputStream().use { dst -> src.copyTo(dst) }
+                        }
+                    }
+                    return
+                }
+                for (name in children) copy("$from/$name", File(into, name))
+            }
+            copy("skills", root)
+        }
         /**
          * The key, in a file of the app's private storage that only its owner may read or write
          * (0600), made so before the key is written, and kept out of backups. Rewritten every launch.

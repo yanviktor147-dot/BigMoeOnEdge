@@ -349,6 +349,16 @@ jobs:
       - name: Build debug APK (dev flavor — sideloaded, all-files access)
         working-directory: examples/android
         run: ./gradlew assembleDevDebug --no-daemon
+      # The skills ride in the APK as assets and the app unpacks them into its data directory; an
+      # asset that silently stopped being packaged would leave a phone with no skills at all, so
+      # the build fails here instead.
+      - name: Verify the skills are in the APK
+        run: |
+          APK=examples/android/app/build/outputs/apk/dev/debug/app-dev-debug.apk
+          unzip -l "$APK" | grep 'assets/skills/'
+          [ "$(unzip -l "$APK" | grep -c 'assets/skills/.*/SKILL.md')" -ge 4 ] || {
+            echo "the project's skills are not all in the APK"; exit 1; }
+
       - name: App unit tests
         working-directory: examples/android
         run: ./gradlew testDevDebugUnitTest --no-daemon

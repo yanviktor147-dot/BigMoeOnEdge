@@ -18,7 +18,8 @@ import javax.xml.parsers.DocumentBuilderFactory
 /**
  * The line under a finished answer, the figures it opens to, and the conversation's status line.
  *
- * The words are resources now, so the test reads the real `res/values*/strings.xml` and formats them
+ * The words are resources now, so the test reads the real strings.xml of each res/values folder and
+ * formats them
  * the way `Context.getString` does: a rule is checked against the words this app actually ships,
  * in both of its languages, and nothing here can drift from the resources unnoticed.
  */
@@ -91,7 +92,7 @@ class TurnFiguresTest {
 
         override fun quan(id: Int, count: Int, vararg args: Any): String {
             val name = pluralIds[id] ?: error("no R.plurals for id $id")
-            val forms = plurals[name] ?: error("no <plurals name="$name">")
+            val forms = plurals[name] ?: error("no <plurals name=\"$name\">")
             val pattern = forms[quantity(locale, count)] ?: forms["other"]
                 ?: error("no plural form of $name for $count")
             return String.format(locale, pattern, *args)
