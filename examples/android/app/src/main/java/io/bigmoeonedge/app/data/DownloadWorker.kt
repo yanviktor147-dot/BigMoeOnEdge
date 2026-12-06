@@ -9,6 +9,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import io.bigmoeonedge.app.R
 import io.bigmoeonedge.app.engine.DOWNLOAD_NETWORK_DENIED
 import io.bigmoeonedge.app.engine.isNetworkDenied
 import kotlinx.coroutines.Dispatchers
@@ -205,8 +206,9 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         val notif: Notification = Notification.Builder(applicationContext, CHANNEL)
             .setContentTitle(title)
             .setContentText(if (total > 0) "$name · ${gbLabel(done)} of ${gbLabel(total)}" else name)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(R.drawable.ic_stat_download)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
             .setProgress(100, (frac * 100).toInt().coerceIn(0, 100), frac < 0f)
             .build()
         return ForegroundInfo(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)

@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project aims to follow
 Semantic Versioning.
 
+## [0.52.6] - 2026-12-06
+### Fixed
+- **The status bar stops saying "downloading" when nothing is downloading.** Two notifications wore the
+  same small icon, `android.R.drawable.stat_sys_download`: the download worker, where the arrow is the
+  truth, and the engine's own foreground notification, which is ongoing for as long as the app is
+  alive. Once a download finished the arrow stayed, because the engine's notification was still
+  holding it - and an app that is merely loaded looked like one that was still pulling 14 GB. The
+  engine now shows `ic_stat_engine`, a chip that means "the engine is up", and the download keeps
+  `ic_stat_download` for the time a transfer actually runs. Both are the monochrome @24dp vectors a
+  status bar icon has to be: the framework's `android.R.drawable.*` are colour bitmaps, and Android
+  draws a small icon as an alpha mask, so a colour bitmap arrives as a smudge.
+- **The engine's notification is silent and unalerting.** It is rewritten on every state change
+  (`Engine ready`, `Generating…`, `Model ready`), so without `setOnlyAlertOnce(true)` and
+  `setSilent(true)` it could buzz the phone each time the state moved. `setShowWhen(false)` drops the
+  timestamp: nothing is scheduled, and "how long ago" says nothing about a service that never stops.
+
 ## [0.52.5] - 2026-12-05
 ### Fixed
 - **An app can start a command on the device it ships to.** `can_run_commands()` refused Android for

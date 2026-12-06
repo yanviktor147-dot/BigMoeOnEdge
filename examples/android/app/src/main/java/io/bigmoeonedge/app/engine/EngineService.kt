@@ -10,6 +10,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.system.Os
 import android.util.Log
+import io.bigmoeonedge.app.R
 import io.bigmoeonedge.app.data.AppPrefs
 import io.bigmoeonedge.app.data.ModelManager
 import kotlinx.coroutines.CoroutineScope
@@ -322,11 +323,17 @@ class EngineService : Service() {
     private fun notification(text: String): Notification {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Engine", NotificationManager.IMPORTANCE_LOW))
+        // The small icon is the engine's own, not the framework's download arrow: that arrow is the
+        // download's, and a foreground service that never stops was wearing it for the whole time
+        // the app was alive, so a finished download still looked like it was running (#1001).
         return Notification.Builder(this, CHANNEL)
             .setContentTitle("BigMoeOnEdge")
             .setContentText(text)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(R.drawable.ic_stat_engine)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setSilent(true)
             .build()
     }
 
