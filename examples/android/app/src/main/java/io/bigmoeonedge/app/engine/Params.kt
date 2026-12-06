@@ -1,5 +1,7 @@
 package io.bigmoeonedge.app.engine
 
+import io.bigmoeonedge.app.R
+import io.bigmoeonedge.app.chat.Text
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -51,11 +53,18 @@ data class ParamSpec(
         return special.firstOrNull { it.first == text }?.second
     }
 
-    /** The typical range in words, "usually 2 to 8" (the unit is the field's suffix), or null for a row with none. */
-    fun typicalText(): String? = typical?.let { r ->
+    /**
+     * The typical range in words, "usually 2 to 8" (the unit is the field's suffix), or null for a
+     * row with none. With [w] the words come from the resources, in the device's language.
+     */
+    fun typicalText(w: Text? = null): String? = typical?.let { r ->
         val lo = paramValueText(r.start)
         val hi = paramValueText(r.endInclusive)
-        "usually " + if (lo == hi) lo else "$lo to $hi"
+        when {
+            w == null -> "usually " + if (lo == hi) lo else "$lo to $hi"
+            lo == hi -> w.get(R.string.fmt_usually, lo)
+            else -> w.get(R.string.fmt_usually_range, lo, hi)
+        }
     }
 
     /** The help's first sentence, always shown, and the rest, shown on demand. Same rule as the web UI. */

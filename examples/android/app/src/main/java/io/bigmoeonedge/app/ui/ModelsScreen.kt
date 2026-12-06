@@ -47,6 +47,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import io.bigmoeonedge.app.R
 
@@ -267,7 +268,7 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
                     yours.forEach { rowView(it) }
                     strays.forEach { (name, p) -> DownloadProgress(p, onCancel = { ModelDownloader.cancel(context, name) }) }
                     if (companions.isNotEmpty()) {
-                        Hint("${companions.size} companion ${if (companions.size == 1) "file" else "files"}: not models to load, by their headers.")
+                        Hint(pluralStringResource(R.plurals.companion_files, companions.size, companions.size))
                         companions.forEach { m ->
                             CompanionRow(m, onDelete = m.takeIf { serverDeleteName(it, models.modelsDir) != null || ModelManager.canDelete(it.files.map(::File)) }
                                 ?.let { { askDelete(m.name, m, serverDeleteName(m, models.modelsDir)) } })

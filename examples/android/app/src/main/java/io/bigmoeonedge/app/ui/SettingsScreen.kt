@@ -563,7 +563,14 @@ private fun ParamRow(
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (!readOnly) Chip(source.chip, if (source == ValueSource.DEFAULT) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
+            if (!readOnly) Chip(
+                when (source) {
+                    ValueSource.YOU -> stringResource(R.string.src_set_by_you)
+                    ValueSource.PLAN -> stringResource(R.string.src_from_plan)
+                    ValueSource.DEFAULT -> stringResource(R.string.source_default)
+                },
+                if (source == ValueSource.DEFAULT) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+            )
             if (showLevel && spec.level == "experimental") Chip(stringResource(R.string.level_experimental), warnColor())
             if (showLevel && spec.level == "debug") Chip(stringResource(R.string.level_debug), warnColor())
             if (spec.lossy) Chip(stringResource(R.string.changes_reply), warnColor())
@@ -611,7 +618,8 @@ private fun NumberOrTextField(spec: ParamSpec, value: Any?, focus: FocusRequeste
         onSet(v)
     }
     // Below the field: the problem, else what the value means (= off) and what is usual.
-    val hint = error ?: listOfNotNull(spec.specialLabel(value)?.let { stringResource(R.string.fmt_equals_value, it) }, spec.typicalText()).joinToString(" · ").ifEmpty { null }
+    val words = remember(context) { context.asText() }
+    val hint = error ?: listOfNotNull(spec.specialLabel(value)?.let { stringResource(R.string.fmt_equals_value, it) }, spec.typicalText(words)).joinToString(" · ").ifEmpty { null }
     OutlinedTextField(
         value = text,
         onValueChange = { text = it; error = null },

@@ -281,6 +281,8 @@
     <string name="err_delete_failed">не удалось удалить</string>
     <string name="err_link_refused">ссылка отклонена</string>
     <string name="err_entry_missing">сервер не показывает запись %1$s</string>
+    <string name="err_no_engine">движок ещё не слушает порт</string>
+    <string name="err_no_plan">плана нет</string>
     <string name="snack_could_not_delete">Не удалось удалить %1$s</string>
     <string name="allow">Разрешить</string>
     <string name="choose_one">Выберите модель</string>
@@ -351,6 +353,11 @@
         <item quantity="few">%d сопутствующих файла: не модели, судя по заголовкам.</item>
         <item quantity="many">%d сопутствующих файлов: не модели, судя по заголовкам.</item>
     </plurals>
+    <string name="fmt_usually">обычно %1$s</string>
+    <string name="fmt_usually_range">обычно от %1$s до %2$s</string>
+    <string name="src_set_by_you">задано вами</string>
+    <string name="src_from_plan">из плана</string>
+    <string name="csv_footing">%1$d токенов · %2$d столбцов · прокрутите вбок, чтобы увидеть все</string>
     <plurals name="settings_changed">
         <item quantity="one">%d настройка изменена</item>
         <item quantity="few">%d настройки изменены</item>

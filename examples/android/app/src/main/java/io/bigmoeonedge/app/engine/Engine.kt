@@ -464,7 +464,8 @@ object Engine {
     // The client of the server this launch started, made once that server has said which port it
     // took: until then there is no client, so the key is never sent to a port the app only assumed.
     @Volatile private var client: Api? = null
-    private val api: Api get() = client ?: throw ConnectException("the engine is not listening yet")
+    private val api: Api get() = client
+        ?: throw ConnectException(words()?.get(R.string.err_no_engine) ?: "the engine is not listening yet")
     @Volatile private var connector: Job? = null
     @Volatile private var idleUnload: Job? = null
     @Volatile private var recorder: MetricsRecorder? = null
@@ -785,7 +786,7 @@ object Engine {
         scope.launch {
             catching { PlanResult.of(api.plan(measure = false)) }
                 .onSuccess { p -> _state.update { it.copy(plan = p, planError = "") } }
-                .onFailure { e -> _state.update { it.copy(planError = e.message ?: "no plan") } }
+                .onFailure { e -> _state.update { it.copy(planError = e.message ?: words()?.get(R.string.err_no_plan) ?: "no plan") } }
         }
     }
 
@@ -796,7 +797,7 @@ object Engine {
         scope.launch {
             catching { PlanResult.of(api.plan(measure = true)) }
                 .onSuccess { p -> _state.update { it.copy(plan = p, planError = "") } }
-                .onFailure { e -> _state.update { it.copy(planError = e.message ?: "no plan") } }
+                .onFailure { e -> _state.update { it.copy(planError = e.message ?: words()?.get(R.string.err_no_plan) ?: "no plan") } }
             _state.update { it.copy(measuring = false) }
         }
     }
@@ -837,7 +838,8 @@ object Engine {
         catching {
             val id = api.addUrl(url.trim()).getString("id")
             refreshModels()
-            _state.value.models?.catalog?.firstOrNull { it.id == id } ?: error("the server made entry $id but does not list it")
+            _state.value.models?.catalog?.firstOrNull { it.id == id }
+                ?: error(words()?.get(R.string.err_entry_missing, id) ?: "the server made entry $id but does not list it")
         }
     }
 

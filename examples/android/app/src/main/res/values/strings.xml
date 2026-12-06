@@ -282,6 +282,8 @@
     <string name="err_delete_failed">could not delete it</string>
     <string name="err_link_refused">the link was refused</string>
     <string name="err_entry_missing">the server does not list entry %1$s</string>
+    <string name="err_no_engine">the engine is not listening yet</string>
+    <string name="err_no_plan">no plan</string>
     <string name="snack_could_not_delete">Could not delete %1$s</string>
     <string name="allow">Allow</string>
     <string name="choose_one">Choose one</string>
@@ -348,6 +350,11 @@
         <item quantity="one">%d companion file: not a model to load, by its header.</item>
         <item quantity="other">%d companion files: not models to load, by their headers.</item>
     </plurals>
+    <string name="fmt_usually">usually %1$s</string>
+    <string name="fmt_usually_range">usually %1$s to %2$s</string>
+    <string name="src_set_by_you">set by you</string>
+    <string name="src_from_plan">from the plan</string>
+    <string name="csv_footing">%1$d tokens · %2$d columns · scroll sideways for all of them</string>
     <plurals name="settings_changed">
         <item quantity="one">%d setting changed</item>
         <item quantity="other">%d settings changed</item>

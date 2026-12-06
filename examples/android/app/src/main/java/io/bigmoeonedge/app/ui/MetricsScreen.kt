@@ -311,7 +311,7 @@ private fun CsvView(file: File, modifier: Modifier) {
         }
         item {
             Text(
-                "${csv.rows.size} tokens · ${csv.header.size} columns · scroll sideways for all of them",
+                stringResource(R.string.csv_footing, csv.rows.size, csv.header.size),
                 fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             )
