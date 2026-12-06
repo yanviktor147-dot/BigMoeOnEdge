@@ -1,5 +1,6 @@
 package io.bigmoeonedge.app.chat
 
+import io.bigmoeonedge.app.R
 import java.util.Base64
 
 /**
@@ -18,13 +19,13 @@ object ImageAttachments {
     const val DEFAULT_MIME = "image/jpeg"
 
     /**
-     * Why a file cannot be attached, worded as the web composer words it; null when it can.
-     * [count] is how many images are attached already.
+     * Why a file cannot be attached, worded as the web composer words it, in the reader's language;
+     * null when it can. [count] is how many images are attached already.
      */
-    fun accept(mime: String?, bytes: Long, count: Int): String? = when {
-        mime == null || !mime.startsWith("image/") -> "Only images can be attached"
-        bytes > MAX_BYTES -> "An image can be at most ${MAX_BYTES / (1024 * 1024)} MB"
-        count >= MAX_IMAGES -> "At most $MAX_IMAGES images go in one message"
+    fun accept(mime: String?, bytes: Long, count: Int, text: Text): String? = when {
+        mime == null || !mime.startsWith("image/") -> text.get(R.string.image_only_images)
+        bytes > MAX_BYTES -> text.get(R.string.image_too_large, (MAX_BYTES / (1024 * 1024)).toInt())
+        count >= MAX_IMAGES -> text.get(R.string.image_too_many, MAX_IMAGES)
         else -> null
     }
 

@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.bigmoeonedge.app.chat.Chat
 import io.bigmoeonedge.app.chat.Words
+import io.bigmoeonedge.app.chat.asText
 import io.bigmoeonedge.app.data.AppPrefs
 import io.bigmoeonedge.app.data.ModelDownloader
 import io.bigmoeonedge.app.data.downloadSummary
@@ -44,6 +45,7 @@ fun EngineStatusLine(onChat: Boolean, onOpenModels: () -> Unit, onOpenSetting: (
     val engine by Engine.state.collectAsStateWithLifecycle()
     val chat by Chat.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val words = remember(context) { context.asText() }
     val scope = rememberCoroutineScope()
     val info = engine.info
     var live by remember { mutableStateOf<Map<String, ModelDownloader.Progress>>(emptyMap()) }
@@ -82,7 +84,7 @@ fun EngineStatusLine(onChat: Boolean, onOpenModels: () -> Unit, onOpenSetting: (
             // The denial is the one status a person must read whole to act on: it may wrap.
             Text(text.orEmpty(), fontSize = 12.sp, maxLines = if (engine.networkDenied) 3 else 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (downloads != null) {
-                TextButton(shape = Corner, onClick = onOpenModels, contentPadding = PaddingValues(horizontal = 8.dp)) { Text(downloads.text, fontSize = 12.sp) }
+                TextButton(shape = Corner, onClick = onOpenModels, contentPadding = PaddingValues(horizontal = 8.dp)) { Text(downloads.text(words), fontSize = 12.sp) }
             }
             if (action != null) TextButton(shape = Corner, onClick = action.second, contentPadding = PaddingValues(horizontal = 8.dp)) { Text(action.first, fontSize = 12.sp) }
         }

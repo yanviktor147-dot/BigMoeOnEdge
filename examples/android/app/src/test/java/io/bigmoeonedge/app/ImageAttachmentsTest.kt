@@ -14,6 +14,7 @@ import org.junit.Test
 
 /** Images with a message (docs/server-api.md, "Images"): the rules the web composer has, the bodies, the shapes. */
 class ImageAttachmentsTest {
+    private val en = testText()
     private val png = "data:image/png;base64,iVBORw0KGgo="
     private val jpg = "data:image/jpeg;base64,/9j/4AAQ"
 
@@ -69,14 +70,14 @@ class ImageAttachmentsTest {
 
     @Test
     fun onlyImagesUpToTheSizeAndCountLimitsAreAccepted() {
-        assertNull(ImageAttachments.accept("image/png", 1234, 0))
-        assertNull(ImageAttachments.accept("image/jpeg", ImageAttachments.MAX_BYTES, ImageAttachments.MAX_IMAGES - 1))
-        assertEquals("Only images can be attached", ImageAttachments.accept("application/pdf", 10, 0))
-        assertEquals("Only images can be attached", ImageAttachments.accept(null, 10, 0))
-        assertEquals("An image can be at most 16 MB", ImageAttachments.accept("image/png", ImageAttachments.MAX_BYTES + 1, 0))
-        assertEquals("At most 8 images go in one message", ImageAttachments.accept("image/png", 10, ImageAttachments.MAX_IMAGES))
+        assertNull(ImageAttachments.accept("image/png", 1234, 0, en))
+        assertNull(ImageAttachments.accept("image/jpeg", ImageAttachments.MAX_BYTES, ImageAttachments.MAX_IMAGES - 1, en))
+        assertEquals("Only images can be attached", ImageAttachments.accept("application/pdf", 10, 0, en))
+        assertEquals("Only images can be attached", ImageAttachments.accept(null, 10, 0, en))
+        assertEquals("An image can be at most 16 MB", ImageAttachments.accept("image/png", ImageAttachments.MAX_BYTES + 1, 0, en))
+        assertEquals("At most 8 images go in one message", ImageAttachments.accept("image/png", 10, ImageAttachments.MAX_IMAGES, en))
         // A file that is not an image is refused for that before anything else.
-        assertEquals("Only images can be attached", ImageAttachments.accept("text/plain", ImageAttachments.MAX_BYTES + 1, ImageAttachments.MAX_IMAGES))
+        assertEquals("Only images can be attached", ImageAttachments.accept("text/plain", ImageAttachments.MAX_BYTES + 1, ImageAttachments.MAX_IMAGES, en))
         assertEquals(8, ImageAttachments.MAX_IMAGES)
         assertEquals(16L * 1024 * 1024, ImageAttachments.MAX_BYTES)
     }

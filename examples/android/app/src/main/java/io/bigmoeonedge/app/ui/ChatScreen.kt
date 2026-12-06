@@ -57,6 +57,7 @@ import io.bigmoeonedge.app.chat.ItemReducer
 import io.bigmoeonedge.app.chat.ConversationStatus
 import io.bigmoeonedge.app.chat.Prefill
 import io.bigmoeonedge.app.chat.Words
+import io.bigmoeonedge.app.chat.asText
 import io.bigmoeonedge.app.engine.ApiException
 import io.bigmoeonedge.app.engine.Decide
 import io.bigmoeonedge.app.engine.Decisions
@@ -547,7 +548,7 @@ private fun Composer() {
             imageError = ""
             for (uri in uris) {
                 if (images.size >= ImageAttachments.MAX_IMAGES) {
-                    if (imageError.isEmpty()) imageError = ImageAttachments.accept(ImageAttachments.DEFAULT_MIME, 0, images.size).orEmpty()
+                    if (imageError.isEmpty()) imageError = ImageAttachments.accept(ImageAttachments.DEFAULT_MIME, 0, images.size, ctx.asText()).orEmpty()
                     if (deleteAfter) withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.delete(uri, null, null) } }
                     break
                 }
@@ -557,7 +558,7 @@ private fun Composer() {
                     if (deleteAfter) runCatching { ctx.contentResolver.delete(uri, null, null) }
                     mime to bytes
                 }
-                val why = if (bytes == null) ctx.getString(R.string.could_not_read_image) else ImageAttachments.accept(mime, bytes.size.toLong(), images.size)
+                val why = if (bytes == null) ctx.getString(R.string.could_not_read_image) else ImageAttachments.accept(mime, bytes.size.toLong(), images.size, ctx.asText())
                 if (why != null) {
                     if (imageError.isEmpty()) imageError = why
                     continue

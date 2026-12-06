@@ -20,6 +20,7 @@ import org.junit.Test
  * file, each row in one state, suggestions last. The downloads are the app's own transfers.
  */
 class LibraryRowsTest {
+    private val en = testText()
     private fun file(name: String) = """{"name":"$name","bytes":5,"url":"https://example.invalid/$name"}"""
 
     private val list = ModelsList.of(
@@ -84,8 +85,8 @@ class LibraryRowsTest {
         // The share is over the downloads whose size is known.
         val s = downloadSummary(transfers)!!
         assertEquals(2, s.count)
-        assertEquals("2 downloads 60%", s.text)
-        assertEquals("Downloading", downloadSummary(listOf(0L to 0L))!!.text)
+        assertEquals("2 downloads 60%", s.text(en))
+        assertEquals("Downloading", downloadSummary(listOf(0L to 0L))!!.text(en))
         assertNull(downloadSummary(emptyList()))
     }
 

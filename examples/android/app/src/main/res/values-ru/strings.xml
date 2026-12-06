@@ -669,4 +669,21 @@
     <!-- the CSV screen: the share dialog and a run's unit -->
     <string name="run_share_title">Поделиться метриками</string>
     <string name="fmt_run_tps">%1$s ток/с</string>
+    <!-- слова слоя данных: загрузки, остаток времени, изображения, подсказка про adb -->
+    <plurals name="downloads_running">
+        <item quantity="one">Скачивается</item>
+        <item quantity="few">%d загрузки</item>
+        <item quantity="many">%d загрузок</item>
+    </plurals>
+    <string name="eta_less_than_a_minute">меньше минуты</string>
+    <string name="eta_minutes">около %d мин</string>
+    <string name="eta_hours_minutes">около %d ч %d мин</string>
+    <string name="eta_hours">около %d ч</string>
+    <string name="image_only_images">Прикрепить можно только изображения</string>
+    <string name="image_too_large">Изображение может быть не больше %d МБ</string>
+    <string name="image_too_many">В одно сообщение помещается не больше %d изображений</string>
+    <string name="push_hint_shared_storage">Модель, отправленная через adb в общее хранилище, тоже попадает в список:</string>
+    <string name="push_hint_app_storage">Файл .gguf, уже лежащий на телефоне, импортируется кнопкой «Выбрать файл» во внутреннее хранилище приложения.</string>
+    <string name="push_line_download">adb push model.gguf /sdcard/Download/</string>
+    <string name="push_line_tmp">adb push model.gguf /data/local/tmp/bmoe/   (без копии, O_DIRECT работает)</string>
 </resources>

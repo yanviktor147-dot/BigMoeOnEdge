@@ -3,6 +3,8 @@ package io.bigmoeonedge.app.data
 import android.content.Context
 import android.os.Environment
 import io.bigmoeonedge.app.BuildConfig
+import io.bigmoeonedge.app.R
+import io.bigmoeonedge.app.chat.Text
 import java.io.File
 
 /**
@@ -63,12 +65,16 @@ object ModelManager {
         File(ctx.applicationInfo.nativeLibraryDir, "libbmoe-server.so").absolutePath
 
     /** The other ways onto the phone, phrased for the current flavor's model-acquisition paths. */
-    fun pushHint(): String =
+    fun pushHint(text: Text): String =
         if (BuildConfig.SHARED_STORAGE) {
-            "A model adb-pushed to shared storage is listed too:\n" +
-                "adb push model.gguf /sdcard/Download/\n" +
-                "adb push model.gguf /data/local/tmp/bmoe/   (no duplicate, O_DIRECT works)"
+            text.get(R.string.push_hint_shared_storage) + "\n" + PUSH_LINES.joinToString("\n") { text.get(it) }
         } else {
-            "A .gguf already on the phone is imported with Pick a file, into the app's own storage."
+            text.get(R.string.push_hint_app_storage)
         }
 }
+
+/**
+ * The commands of [ModelManager.pushHint]'s shared-storage form: they are typed, not read, so they
+ * keep their words; only the line that explains them is a resource.
+ */
+private val PUSH_LINES = listOf(R.string.push_line_download, R.string.push_line_tmp)

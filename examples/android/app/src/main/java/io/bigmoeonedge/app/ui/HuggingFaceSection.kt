@@ -124,7 +124,7 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
                 Text(
-                    "${i + 1} $label", fontSize = 12.sp, color = colour,
+                    "${i + 1} ${stringResource(label)}", fontSize = 12.sp, color = colour,
                     fontWeight = if (i == step) FontWeight.Bold else FontWeight.Normal,
                     modifier = Modifier.border(if (i == step) 2.dp else 1.dp, colour).padding(horizontal = 6.dp, vertical = 2.dp),
                 )

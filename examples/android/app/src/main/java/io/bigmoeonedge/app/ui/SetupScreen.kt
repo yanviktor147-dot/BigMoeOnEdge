@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.bigmoeonedge.app.R
 import io.bigmoeonedge.app.chat.Chat
+import io.bigmoeonedge.app.chat.asText
 import io.bigmoeonedge.app.data.CatalogEntry
 import io.bigmoeonedge.app.data.CheckState
 import io.bigmoeonedge.app.data.Eta
@@ -62,6 +63,7 @@ import androidx.compose.ui.res.stringResource
 @Composable
 fun SetupScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit, onOpenModels: () -> Unit) {
     val context = LocalContext.current
+    val words = remember(context) { context.asText() }
     val engine by Engine.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
@@ -259,7 +261,7 @@ fun SetupScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit, onOpenMod
                             )
                             if (left != null) {
                                 Row {
-                                    Text(stringResource(R.string.fmt_left, Eta.humanDuration(left)), fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.fmt_left, Eta.humanDuration(left, words)), fontWeight = FontWeight.Bold)
                                     speed?.takeIf { it > 0 }?.let { Text(stringResource(R.string.fmt_per_second, rateLabel(it)), color = tokens.muted) }
                                 }
                             } else {

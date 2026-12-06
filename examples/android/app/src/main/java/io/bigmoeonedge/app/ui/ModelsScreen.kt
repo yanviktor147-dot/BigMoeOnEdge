@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.bigmoeonedge.app.chat.asText
 import io.bigmoeonedge.app.data.CatalogEntry
 import io.bigmoeonedge.app.data.FileRole
 import io.bigmoeonedge.app.data.LibraryRow
@@ -62,6 +63,7 @@ private data class DeleteTarget(val title: String, val files: List<File>, val se
 @Composable
 fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
     val context = LocalContext.current
+    val words = remember(context) { context.asText() }
     val engine by Engine.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -304,7 +306,7 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
                         Hint(stringResource(R.string.also_listed_loaded_place))
                         m.scanDirs.forEach { Text(it, fontFamily = CodeFont, fontSize = 11.sp) }
                     }
-                    Hint(ModelManager.pushHint())
+                    Hint(ModelManager.pushHint(words))
                 }
             }
             Spacer(Modifier.height(24.dp))
@@ -400,6 +402,8 @@ private fun ModelRow(
     onDelete: (() -> Unit)?,
     onForget: (CatalogEntry) -> Unit,
 ) {
+    val context = LocalContext.current
+    val words = remember(context) { context.asText() }
     val e = r.entry
     val m = r.local
     val bring = remember { BringIntoViewRequester() }
@@ -412,7 +416,7 @@ private fun ModelRow(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(r.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Chip(r.state.label, stateColour(r.state))
+            Chip(r.state.label(words), stateColour(r.state))
         }
         val size = m?.bytes ?: e?.bytes ?: 0
         Text(

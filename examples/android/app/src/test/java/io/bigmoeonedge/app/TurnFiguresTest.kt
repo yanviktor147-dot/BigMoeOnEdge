@@ -81,10 +81,20 @@ class TurnFiguresTest {
     private inner class Res(override val locale: Locale) : Text {
         private val words = strings(if (locale == Locale.ENGLISH) "values" else "values-ru")
         private val names = idsByName()
+        private val pluralIds = pluralIdsByName()
+        private val plurals = pluralsOf(if (locale == Locale.ENGLISH) "values" else "values-ru")
         override fun get(id: Int, vararg args: Any): String {
             val name = names[id] ?: error("no R.string for id $id")
             val pattern = words[name] ?: error("no <string name=\"$name\">")
             return if (args.isEmpty()) pattern else String.format(locale, pattern, *args)
+        }
+
+        override fun quan(id: Int, count: Int, vararg args: Any): String {
+            val name = pluralIds[id] ?: error("no R.plurals for id $id")
+            val forms = plurals[name] ?: error("no <plurals name="$name">")
+            val pattern = forms[quantity(locale, count)] ?: forms["other"]
+                ?: error("no plural form of $name for $count")
+            return String.format(locale, pattern, *args)
         }
     }
 

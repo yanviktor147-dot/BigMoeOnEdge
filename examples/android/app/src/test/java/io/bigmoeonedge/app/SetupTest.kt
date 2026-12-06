@@ -14,6 +14,7 @@ import org.junit.Test
 
 /** The first run: the time a download has left (the web's ui/src/lib/eta.test.ts), the models offered, the step. */
 class SetupTest {
+    private val en = testText()
     @Test
     fun measuresTheRateOverTheWindowAndTheTimeLeft() {
         var s = Eta.addSample(emptyList(), Sample(0, 0))
@@ -40,10 +41,10 @@ class SetupTest {
 
     @Test
     fun roundsLikeAPerson() {
-        assertEquals("less than a minute", Eta.humanDuration(20.0))
-        assertEquals("about 12 min", Eta.humanDuration(12 * 60 + 10.0))
-        assertEquals("about 1 h 20 min", Eta.humanDuration(80 * 60.0))
-        assertEquals("about 2 h", Eta.humanDuration(120 * 60.0))
+        assertEquals("less than a minute", Eta.humanDuration(20.0, en))
+        assertEquals("about 12 min", Eta.humanDuration(12 * 60 + 10.0, en))
+        assertEquals("about 1 h 20 min", Eta.humanDuration(80 * 60.0, en))
+        assertEquals("about 2 h", Eta.humanDuration(120 * 60.0, en))
     }
 
     private fun entry(id: String, gb: Long, added: Boolean = false) =
