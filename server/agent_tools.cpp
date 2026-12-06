@@ -39,7 +39,7 @@ bool storage_scope_full() {
 // The sentence a result carries when the scope is limited: what the tool did not see, and why. The
 // last clause is the one that matters — the conclusion a model drew from a bare "0 matches" was
 // "the folder is empty", and a file it could not see was reported as missing.
-const char *const k_storage_scope_note =
+const char * const k_storage_scope_note =
     "[Storage access is limited: this app is not allowed to read all files, so the system hides, "
     "from every folder listing, the files it did not create itself, and refuses to open them. What "
     "was not found is not evidence that it is absent: a file can still be opened by its exact path "

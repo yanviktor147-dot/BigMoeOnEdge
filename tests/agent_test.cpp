@@ -928,8 +928,8 @@ static void storage_scope_tests() {
     check(!file_glob_search(w, {{"path", ".."}}).ok && !grep_search(w, {{"path", ".."}, {"pattern", "x"}}).ok,
           "storage scope: a folder outside is still refused, note or not");
     set_storage_scope(true);
-    check(storage_scope_full() && tool_text(file_glob_search(w, {{"path", "."}})).find(k_storage_scope_note) ==
-                                        std::string::npos,
+    check(storage_scope_full() &&
+              tool_text(file_glob_search(w, {{"path", "."}})).find(k_storage_scope_note) == std::string::npos,
           "storage scope: back to full, the note goes away");
 }
 

@@ -178,9 +178,9 @@ struct Options {
     std::string hf_endpoint = kDefaultHfEndpoint; // where repositories are listed and fetched from
     std::string feed_url = kFeedUrl;              // the release feed, read only when a person asks
     long parent_pid = 0;                          // --parent-pid: stop when that process is gone
-    std::string storage_scope = "full";           // --storage-scope full|scoped: what this process may see of shared storage
-    std::string probe_device;                     // internal: this process IS such a child; probe this device and exit
-    std::map<std::string, std::string> launch;    // engine parameters given on the command line
+    std::string storage_scope = "full"; // --storage-scope full|scoped: what this process may see of shared storage
+    std::string probe_device;           // internal: this process IS such a child; probe this device and exit
+    std::map<std::string, std::string> launch; // engine parameters given on the command line
 };
 
 // What a chat front-end wants when nobody has said otherwise. These are the server's defaults, not

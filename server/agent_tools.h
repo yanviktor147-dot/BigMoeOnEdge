@@ -88,7 +88,7 @@ bool apply_edits(const std::string & before, const json & edits, std::string & a
 void set_storage_scope(bool full);
 bool storage_scope_full();
 // The sentence a result carries when the scope is limited: what was not seen, and why.
-extern const char *const k_storage_scope_note;
+extern const char * const k_storage_scope_note;
 
 // `text` followed by k_storage_scope_note when the scope is limited, unchanged otherwise.
 std::string with_storage_scope_note(const std::string & text);
