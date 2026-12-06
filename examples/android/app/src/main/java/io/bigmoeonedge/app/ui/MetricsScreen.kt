@@ -619,7 +619,7 @@ private fun GlossaryView(modifier: Modifier) {
         items(glossary.params) { p ->
             GlossaryEntry(
                 ConfigGlossary.preambleKey(p.key),
-                p.label + if (p.lossy) stringResource(R.string.glossary_lossy_mark) else "",
+                joined(p.label, if (p.lossy) stringResource(R.string.glossary_lossy_mark) else ""),
                 p.help,
             )
         }
@@ -839,7 +839,7 @@ private fun LiveCard() {
                 if (t.cacheHitPct >= 0) {
                     Text(context.getString(R.string.fmt_cache_hit_pct, context.getString(Words.CACHE), t.cacheHitPct), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        context.getString(R.string.now_parts_each_token) + if (t.cacheBudgetMib > 0) context.getString(R.string.fmt_midot_cache_mib, t.cacheBudgetMib) else "",
+                        joined(context.getString(R.string.now_parts_each_token), if (t.cacheBudgetMib > 0) context.getString(R.string.fmt_midot_cache_mib, t.cacheBudgetMib) else ""),
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -863,8 +863,10 @@ private fun LiveCard() {
                 if (hit >= 0) Text(context.getString(R.string.fmt_cache_of_parts, context.getString(Words.CACHE), Math.round(hit)), fontSize = 13.sp)
             }
             if (b.cpuBusyPct >= 0.0) {
-                val diag = context.getString(R.string.fmt_cpu_busy, b.cpuBusyPct) +
-                    if (b.faultsPerToken >= 0.0) context.getString(R.string.fmt_faults_per_token, b.faultsPerToken) else ""
+                val diag = joined(
+                    context.getString(R.string.fmt_cpu_busy, b.cpuBusyPct),
+                    if (b.faultsPerToken >= 0.0) context.getString(R.string.fmt_faults_per_token, b.faultsPerToken) else "",
+                )
                 Text(diag, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             engine.cpuTempC?.let { Text(context.getString(R.string.fmt_cpu_temp, it), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }

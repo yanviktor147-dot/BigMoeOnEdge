@@ -24,6 +24,16 @@ fun gbText(bytes: Long): String = stringResource(R.string.fmt_gb, bytes.toDouble
 @Composable
 fun resumeText(received: Long, total: Long): String = stringResource(R.string.fmt_resume, gbText(received), gbText(total))
 
+/**
+ * Two pieces of text that meet on one line, with a space kept between them.
+ *
+ * AAPT2 trims leading and trailing spaces from a string resource, so a resource written " (Q4_0)"
+ * arrives as "(Q4_0)": glued to the name before it, the line reads "name(Q4_0)". The resource keeps
+ * the separator where a translator can see it; this puts it back at the join.
+ */
+fun joined(a: String, b: String): String =
+    if (a.isEmpty() || b.isEmpty() || a.endsWith(' ') || b.startsWith(' ')) a + b else "$a $b"
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LabeledDropdown(label: String, options: List<String>, selected: Int, enabled: Boolean = true, onSelect: (Int) -> Unit) {

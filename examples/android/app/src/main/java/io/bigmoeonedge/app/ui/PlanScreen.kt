@@ -388,7 +388,7 @@ private fun MemoryPool(pool: PlanPool) {
     val colours = tokens.series
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(pool.label + if (pool.estimated) stringResource(R.string.fmt_pool_even_share) else "", fontSize = 14.sp)
+            Text(joined(pool.label, if (pool.estimated) stringResource(R.string.fmt_pool_even_share) else ""), fontSize = 14.sp)
             if (pool.capBytes > 0) Text(stringResource(R.string.fmt_of_bytes, bytesLabel(pool.capBytes)), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Row(Modifier.fillMaxWidth().height(24.dp).clip(Corner).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {

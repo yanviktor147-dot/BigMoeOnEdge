@@ -262,7 +262,7 @@ fun SetupScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit, onOpenMod
                             if (left != null) {
                                 Row {
                                     Text(stringResource(R.string.fmt_left, Eta.humanDuration(left, words)), fontWeight = FontWeight.Bold)
-                                    speed?.takeIf { it > 0 }?.let { Text(stringResource(R.string.fmt_per_second, rateLabel(it)), color = tokens.muted) }
+                                    speed?.takeIf { it > 0 }?.let { Text(" " + stringResource(R.string.fmt_per_second, rateLabel(it)), color = tokens.muted) }
                                 }
                             } else {
                                 Text(stringResource(R.string.measuring_speed), color = tokens.muted)

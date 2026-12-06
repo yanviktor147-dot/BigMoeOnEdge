@@ -251,7 +251,7 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
                             val e = r.entry ?: return@forEach
                             OutlinedButton(shape = Corner, onClick = { download(e) }, modifier = Modifier.fillMaxWidth()) {
                                 val quant = if (e.quant.isNotEmpty()) stringResource(R.string.fmt_in_parens, e.quant) else ""
-                                Text(stringResource(R.string.download_entry, e.title) + quant + ", " + gbText(e.bytes), maxLines = 2)
+                                Text(joined(stringResource(R.string.download_entry, e.title), quant) + ", " + gbText(e.bytes), maxLines = 2)
                             }
                         }
                     }
