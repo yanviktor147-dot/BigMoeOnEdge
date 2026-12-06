@@ -33,6 +33,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import io.bigmoeonedge.app.chat.Chat
 import io.bigmoeonedge.app.data.AppPrefs
@@ -79,14 +81,25 @@ class MainActivity : ComponentActivity() {
 }
 
 /** A screen and the bar item that shows it as current: Metrics has no item of its own, it sits under Settings. */
-private enum class Screen(val label: String, val icon: ImageVector?) {
-    CHAT("Chat", Icons.Filled.Email),
-    MODELS("Models", Icons.AutoMirrored.Filled.List),
-    PLAN("Plan", Icons.Filled.Info),
-    SETTINGS("Settings", Icons.Filled.Settings),
-    METRICS("Metrics", null),
+private enum class Screen(val icon: ImageVector?) {
+    CHAT(Icons.Filled.Email),
+    MODELS(Icons.AutoMirrored.Filled.List),
+    PLAN(Icons.Filled.Info),
+    SETTINGS(Icons.Filled.Settings),
+    METRICS(null),
     /** The first run: getting a first model onto the phone. Under Models, where it would otherwise be found. */
-    SETUP("Get started", null),
+    SETUP(null),
+}
+
+/** The bar label, in the reader's language: the strings hold it, not the enum. */
+@get:StringRes
+private val Screen.labelRes: Int get() = when (this) {
+    Screen.CHAT -> R.string.nav_chat
+    Screen.MODELS -> R.string.nav_models
+    Screen.PLAN -> R.string.nav_plan
+    Screen.SETTINGS -> R.string.nav_settings
+    Screen.METRICS -> R.string.nav_metrics
+    Screen.SETUP -> R.string.nav_setup
 }
 
 /** The bar item lit while [this] is shown. */
@@ -126,11 +139,12 @@ private fun Root() {
                 NavigationBar {
                     Screen.values().forEach { s ->
                         val icon = s.icon ?: return@forEach
+                        val name = stringResource(s.labelRes)
                         NavigationBarItem(
                             selected = screen.barItem == s,
                             onClick = { screen = s },
-                            icon = { Icon(icon, contentDescription = s.label) },
-                            label = { Text(s.label) },
+                            icon = { Icon(icon, contentDescription = name) },
+                            label = { Text(name) },
                         )
                     }
                 }
