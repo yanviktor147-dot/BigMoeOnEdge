@@ -74,6 +74,8 @@ import java.io.InputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.ui.res.stringResource
+import androidx.annotation.StringRes
 
 /** Where the chat's error cards and an answer's figures lead: the other screens. */
 data class ChatNav(
@@ -115,18 +117,18 @@ fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
                     ) {
                         Icon(Icons.Filled.Add, contentDescription = null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("New chat")
+                        Text(stringResource(R.string.new_chat))
                     }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp), color = tokens.shellHi)
                 Text(
-                    "Conversations", style = MaterialTheme.typography.titleSmall, color = tokens.onShellMuted,
+                    stringResource(R.string.conversations), style = MaterialTheme.typography.titleSmall, color = tokens.onShellMuted,
                     modifier = Modifier.padding(horizontal = 28.dp, vertical = 4.dp),
                 )
                 val stamp = remember { SimpleDateFormat("d MMM HH:mm", Locale.getDefault()) }
                 if (chat.conversations.isEmpty()) {
                     Text(
-                        "None yet. What you send starts one, kept by the engine on this phone.",
+                        stringResource(R.string.none_yet),
                         style = MaterialTheme.typography.bodySmall, color = tokens.onShellMuted,
                         modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp),
                     )
@@ -148,7 +150,7 @@ fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
                             onClick = { Chat.open(c.id); scope.launch { drawer.close() } },
                             label = {
                                 Column {
-                                    Text(c.title.ifEmpty { "New chat" }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(c.title.ifEmpty { stringResource(R.string.new_chat) }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         val meta = c.updated.takeIf { it > 0 }?.let { stamp.format(Date(it)) }.orEmpty()
                                         Text(meta, fontSize = 11.sp, color = tokens.onShellMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -158,10 +160,10 @@ fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
                             },
                             badge = {
                                 Box {
-                                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More", tint = tokens.onShellMuted) }
+                                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more), tint = tokens.onShellMuted) }
                                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                        DropdownMenuItem(text = { Text("Rename") }, leadingIcon = { Icon(Icons.Filled.Edit, null) }, onClick = { menu = false; renaming = c })
-                                        DropdownMenuItem(text = { Text("Delete") }, leadingIcon = { Icon(Icons.Filled.Delete, null) }, onClick = { menu = false; confirmDelete = c })
+                                        DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, leadingIcon = { Icon(Icons.Filled.Edit, null) }, onClick = { menu = false; renaming = c })
+                                        DropdownMenuItem(text = { Text(stringResource(R.string.delete)) }, leadingIcon = { Icon(Icons.Filled.Delete, null) }, onClick = { menu = false; confirmDelete = c })
                                     }
                                 }
                             },
@@ -178,12 +180,12 @@ fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
                 // status line over the bottom bar says what the engine does (one rule with the web UI).
                 title = { ChatTitle(chat.open?.title, if (chat.running || chat.sending) engine.info?.model?.label else null) },
                 navigationIcon = {
-                    IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(Icons.Filled.Menu, contentDescription = "Conversations") }
+                    IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.conversations)) }
                 },
                 actions = {
-                    IconButton(onClick = { showSystem = true }) { Icon(Icons.Filled.Info, contentDescription = "System prompt") }
+                    IconButton(onClick = { showSystem = true }) { Icon(Icons.Filled.Info, contentDescription = stringResource(R.string.system_prompt)) }
                     if (chat.open != null) {
-                        IconButton(onClick = { Chat.newConversation() }) { Icon(Icons.Filled.Add, contentDescription = "New chat") }
+                        IconButton(onClick = { Chat.newConversation() }) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.new_chat)) }
                     }
                 },
                 colors = shellTopBarColors(),
@@ -196,10 +198,10 @@ fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
     confirmDelete?.let { c ->
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
-            title = { Text("Delete this conversation?") },
-            text = { Text("\"${c.title.ifEmpty { "New chat" }}\" and everything in it is removed from the engine.") },
-            confirmButton = { TextButton(onClick = { Chat.delete(c.id); confirmDelete = null }) { Text("Delete", color = tokens.err) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Cancel") } },
+            title = { Text(stringResource(R.string.delete_conversation)) },
+            text = { Text(stringResource(R.string.fmt_chat_removed, c.title.ifEmpty { stringResource(R.string.new_chat) })) },
+            confirmButton = { TextButton(onClick = { Chat.delete(c.id); confirmDelete = null }) { Text(stringResource(R.string.delete), color = tokens.err) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
     if (showSystem) SystemPromptDialog(chat.open?.id, chat.system) { showSystem = false }
@@ -207,10 +209,10 @@ fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
         var title by remember(c.id) { mutableStateOf(c.title) }
         AlertDialog(
             onDismissRequest = { renaming = null },
-            title = { Text("Rename") },
+            title = { Text(stringResource(R.string.rename)) },
             text = { OutlinedTextField(value = title, onValueChange = { title = it }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
-            confirmButton = { TextButton(onClick = { Chat.rename(c.id, title.trim()); renaming = null }, enabled = title.isNotBlank()) { Text("Save") } },
-            dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { Chat.rename(c.id, title.trim()); renaming = null }, enabled = title.isNotBlank()) { Text(stringResource(R.string.save)) } },
+            dismissButton = { TextButton(onClick = { renaming = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -227,24 +229,25 @@ private fun SystemPromptDialog(id: String?, current: String, onDismiss: () -> Un
     var error by remember(id) { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     var reload by remember { mutableStateOf(0) }
+    val ctx = LocalContext.current
     LaunchedEffect(id, reload) {
         if (id == null) return@LaunchedEffect
         Engine.systemPrompt(id).onSuccess {
             prompt = it
             own = it.own
-        }.onFailure { error = "Could not read the system prompt: ${it.message}" }
+        }.onFailure { error = ctx.getString(R.string.could_not_read_system_prompt, it.message.orEmpty()) }
     }
     val p = prompt
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("System prompt") },
+        title = { Text(stringResource(R.string.system_prompt)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (p?.external == true) {
-                    Text("This conversation runs another agent program, which writes its own system prompt.", fontSize = 13.sp)
+                    Text(stringResource(R.string.conversation_runs_another_agent), fontSize = 13.sp)
                 } else {
                     Text(
-                        "Instructions the model reads before this conversation. Leave it empty for none.",
+                        stringResource(R.string.system_prompt_hint),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -252,18 +255,18 @@ private fun SystemPromptDialog(id: String?, current: String, onDismiss: () -> Un
                         value = own,
                         onValueChange = { own = it },
                         enabled = !saving,
-                        placeholder = { Text("For example: answer briefly, in plain words.") },
+                        placeholder = { Text(stringResource(R.string.example_answer_briefly_plain)) },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 3,
                         maxLines = 10,
                     )
                     if (error.isNotEmpty()) Text(error, fontSize = 13.sp, color = warnColor())
                     if (p != null && p.added.isNotEmpty()) {
-                        Text("What the model reads, with the folder's agent lines first:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.what_model_reads_with), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(p.added, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                     }
                     p?.tokens?.let {
-                        Text("$it token${if (it == 1) "" else "s"} of the context", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(pluralStringResource(R.plurals.tokens_of_context, it, it), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -276,15 +279,15 @@ private fun SystemPromptDialog(id: String?, current: String, onDismiss: () -> Un
                     Chat.setSystem(own) { ok ->
                         saving = false
                         when {
-                            !ok -> error = "Could not save the system prompt: ${Chat.state.value.error.orEmpty()}"
+                            !ok -> error = ctx.getString(R.string.could_not_save_system_prompt, Chat.state.value.error.orEmpty())
                             id == null -> onDismiss()
                             else -> reload++
                         }
                     }
-                }) { Text("Save") }
+                }) { Text(stringResource(R.string.save)) }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
     )
 }
 
@@ -368,7 +371,7 @@ private fun Transcript(modifier: Modifier, nav: ChatNav) {
                 shape = Corner,
                 onClick = { scope.launch { listState.animateScrollToItem(total - 1, Int.MAX_VALUE) } },
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
-            ) { Text("Jump to latest") }
+            ) { Text(stringResource(R.string.jump_latest)) }
         }
     }
 }
@@ -388,9 +391,9 @@ private fun EmptyChat(unsupported: Boolean) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (unsupported) {
-            Text("This engine keeps no conversations.", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.engine_keeps_no_conversations), style = MaterialTheme.typography.titleMedium)
             Text(
-                "The server this app started does not offer conversations. Update the app to a build that carries them.",
+                stringResource(R.string.chat_server_unsupported),
                 style = MaterialTheme.typography.bodyMedium, color = tokens.muted, textAlign = TextAlign.Center,
             )
             return@Column
@@ -405,23 +408,25 @@ private fun EmptyChat(unsupported: Boolean) {
         }
         Spacer(Modifier.height(16.dp))
         Text(
-            status.text, style = MaterialTheme.typography.bodyLarge, fontWeight = LabelWeight, color = statusColour(status.mood),
+            stringResource(status.text), style = MaterialTheme.typography.bodyLarge, fontWeight = LabelWeight, color = statusColour(status.mood),
             textAlign = TextAlign.Center, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
         Spacer(Modifier.height(20.dp))
-        Text(Words.WELCOME, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(stringResource(Words.WELCOME), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
-        Text(Words.WELCOME_LINE, style = MaterialTheme.typography.bodyLarge, color = tokens.muted, textAlign = TextAlign.Center)
+        Text(stringResource(Words.WELCOME_LINE), style = MaterialTheme.typography.bodyLarge, color = tokens.muted, textAlign = TextAlign.Center)
         // Questions to try, once a model can answer them: each is sent as it reads.
         if (engine.ready && !chat.sending && !chat.running) {
             Spacer(Modifier.height(20.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 Words.TRIES.forEach { q ->
+                    // The question is sent as it reads, so one string serves both.
+                    val asked = stringResource(q)
                     Surface(
                         color = tokens.surface, shape = Corner, border = BorderStroke(1.dp, tokens.line), shadowElevation = 1.dp,
-                        modifier = Modifier.fillMaxWidth().clip(Corner).clickable { Chat.send(q) },
+                        modifier = Modifier.fillMaxWidth().clip(Corner).clickable { Chat.send(asked) },
                     ) {
-                        Text(q, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp))
+                        Text(asked, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp))
                     }
                 }
             }
@@ -438,7 +443,8 @@ private fun ErrorCard(err: String, code: String, ctx: Pair<Int, Pair<String, Str
         val contextFull = code == ApiException.CODE_CONTEXT_FULL
         if (contextFull) {
             Text(
-                "The conversation has filled the model's context" + (ctx?.let { " of ${it.first} tokens" } ?: "") + ".",
+                if (ctx == null) stringResource(R.string.context_filled)
+                else stringResource(R.string.fmt_context_filled_of, ctx.first),
                 style = MaterialTheme.typography.bodySmall, color = tokens.muted,
             )
         }
@@ -446,12 +452,12 @@ private fun ErrorCard(err: String, code: String, ctx: Pair<Int, Pair<String, Str
             Spacer(Modifier.weight(1f))
             when {
                 contextFull -> {
-                    if (ctx != null) TextButton(onClick = { nav.openSetting(ctx.second.first) }) { Text("Raise ${ctx.second.second}") }
-                    TextButton(onClick = { Chat.newConversation() }) { Text("New chat") }
+                    if (ctx != null) TextButton(onClick = { nav.openSetting(ctx.second.first) }) { Text(stringResource(R.string.fmt_raise, ctx.second.second)) }
+                    TextButton(onClick = { Chat.newConversation() }) { Text(stringResource(R.string.new_chat)) }
                 }
-                code == ApiException.CODE_NO_MODEL -> TextButton(onClick = nav.openModels) { Text("Models") }
+                code == ApiException.CODE_NO_MODEL -> TextButton(onClick = nav.openModels) { Text(stringResource(R.string.models)) }
             }
-            TextButton(onClick = { Chat.clearError() }) { Text("Dismiss") }
+            TextButton(onClick = { Chat.clearError() }) { Text(stringResource(R.string.dismiss)) }
         }
     }
 }
@@ -460,17 +466,17 @@ private fun ErrorCard(err: String, code: String, ctx: Pair<Int, Pair<String, Str
 @Composable
 private fun DecisionCard(d: io.bigmoeonedge.app.engine.DecisionUi, onOpenModels: () -> Unit) {
     BmoeCard(padding = 12.dp) {
-        Text("Choose: " + d.question, style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.fmt_choose, d.question), style = MaterialTheme.typography.titleSmall)
         when {
             d.running -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                Text("Reading the options…", style = MaterialTheme.typography.bodySmall, color = tokens.muted)
+                Text(stringResource(R.string.reading_options), style = MaterialTheme.typography.bodySmall, color = tokens.muted)
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = { Decisions.stop() }) { Text("Stop") }
+                TextButton(onClick = { Decisions.stop() }) { Text(stringResource(R.string.stop)) }
             }
             d.error != null -> {
                 Text(d.error, color = tokens.err, style = MaterialTheme.typography.bodySmall)
-                if (d.errorCode == ApiException.CODE_NO_MODEL) TextButton(onClick = onOpenModels) { Text("Models") }
+                if (d.errorCode == ApiException.CODE_NO_MODEL) TextButton(onClick = onOpenModels) { Text(stringResource(R.string.models)) }
             }
             else -> d.scores.forEachIndexed { i, c ->
                 val picked = i == d.best
@@ -489,7 +495,7 @@ private fun DecisionCard(d: io.bigmoeonedge.app.engine.DecisionUi, onOpenModels:
             }
         }
         if (d.metrics.isNotEmpty()) Text(d.metrics, style = CodeStyle.copy(fontSize = 11.sp), color = tokens.muted)
-        if (!d.running) Row { Spacer(Modifier.weight(1f)); TextButton(onClick = { Decisions.dismiss() }) { Text("Dismiss") } }
+        if (!d.running) Row { Spacer(Modifier.weight(1f)); TextButton(onClick = { Decisions.dismiss() }) { Text(stringResource(R.string.dismiss)) } }
     }
 }
 
@@ -551,7 +557,7 @@ private fun Composer() {
                     if (deleteAfter) runCatching { ctx.contentResolver.delete(uri, null, null) }
                     mime to bytes
                 }
-                val why = if (bytes == null) "The image could not be read" else ImageAttachments.accept(mime, bytes.size.toLong(), images.size)
+                val why = if (bytes == null) ctx.getString(R.string.could_not_read_image) else ImageAttachments.accept(mime, bytes.size.toLong(), images.size)
                 if (why != null) {
                     if (imageError.isEmpty()) imageError = why
                     continue
@@ -582,7 +588,7 @@ private fun Composer() {
             takePicture.launch(uri)
         } catch (_: ActivityNotFoundException) {
             cameraUri = null
-            imageError = "No camera app is installed"
+            imageError = ctx.getString(R.string.no_camera_app)
         }
     }
 
@@ -595,7 +601,7 @@ private fun Composer() {
             if (choose) {
                 OutlinedTextField(
                     value = optionsText, onValueChange = { optionsText = it },
-                    label = { Text("Options, one per line") },
+                    label = { Text(stringResource(R.string.options_one_per_line)) },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 8.dp), minLines = 2, maxLines = 6,
                 )
             }
@@ -611,14 +617,14 @@ private fun Composer() {
                                 onClick = { images = images.filterIndexed { k, _ -> k != i } },
                                 modifier = Modifier.align(Alignment.TopEnd).padding(2.dp).size(20.dp),
                                 colors = IconButtonDefaults.filledIconButtonColors(containerColor = tokens.surface, contentColor = tokens.text),
-                            ) { Icon(Icons.Filled.Close, contentDescription = "Remove image", Modifier.size(14.dp)) }
+                            ) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.remove_image), Modifier.size(14.dp)) }
                         }
                     }
                 }
             }
             // While a model loads, the composer says when it can be used rather than that nothing is loaded.
             if (engine.loading) {
-                Text(Words.COMPOSER_LOADING, style = MaterialTheme.typography.bodySmall, color = tokens.muted, modifier = Modifier.padding(horizontal = 16.dp).padding(top = 8.dp))
+                Text(stringResource(Words.COMPOSER_LOADING), style = MaterialTheme.typography.bodySmall, color = tokens.muted, modifier = Modifier.padding(horizontal = 16.dp).padding(top = 8.dp))
             }
             if (imageError.isNotEmpty()) {
                 Text(imageError, color = tokens.err, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp).padding(top = 6.dp))
@@ -628,9 +634,9 @@ private fun Composer() {
             // The entries stay, disabled, with the reason: the feature is learnt by seeing it.
             val model = engine.info?.model
             val imageWhy = when {
-                choose -> "An image goes with a message, not with a choice"
-                !engine.ready || model == null -> "No model is loaded: one loaded with its projector file reads images"
-                !model.vision -> "The loaded model does not read images: load one with its projector file"
+                choose -> ctx.getString(R.string.image_not_with_choice)
+                !engine.ready || model == null -> ctx.getString(R.string.no_model_loads_images)
+                !model.vision -> ctx.getString(R.string.model_does_not_read_images)
                 else -> null
             }
             // The sheet is the field's edge: the field itself draws none. It has the sheet's whole
@@ -639,7 +645,7 @@ private fun Composer() {
             TextField(
                 value = prompt,
                 onValueChange = { prompt = it },
-                placeholder = { Text(if (choose) "Question" else "Message") },
+                placeholder = { Text(stringResource(if (choose) R.string.question else R.string.message)) },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).padding(top = 4.dp),
                 maxLines = 6,
                 shape = Corner,
@@ -657,22 +663,22 @@ private fun Composer() {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box {
-                    IconButton(onClick = { more = true }) { Icon(Icons.Filled.Add, contentDescription = "More") }
+                    IconButton(onClick = { more = true }) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.more)) }
                     DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                         DropdownMenuItem(
-                            text = { Text(if (choose) "Back to a message" else "Choose from options") },
+                            text = { Text(stringResource(if (choose) R.string.back_to_a_message else R.string.choose_from_options)) },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_checklist), null) },
                             onClick = { choose = !choose; more = false },
                         )
                         HorizontalDivider(color = tokens.line)
                         DropdownMenuItem(
-                            text = { Text("Image") },
+                            text = { Text(stringResource(R.string.image)) },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_image), null) },
                             enabled = imageWhy == null,
                             onClick = { more = false; pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                         )
                         DropdownMenuItem(
-                            text = { Text("Take a photo") },
+                            text = { Text(stringResource(R.string.take_photo)) },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_photo_camera), null) },
                             enabled = imageWhy == null,
                             onClick = { more = false; capture() },
@@ -692,14 +698,14 @@ private fun Composer() {
                     Box {
                         AssistChip(
                             onClick = { wsMenu = true },
-                            label = { Text(chat.workspace?.name ?: "No folder", maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 120.dp)) },
+                            label = { Text(chat.workspace?.name ?: stringResource(R.string.no_folder), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 120.dp)) },
                             trailingIcon = { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(16.dp)) },
                         )
                         DropdownMenu(expanded = wsMenu, onDismissRequest = { wsMenu = false }) {
                             // Without a folder a conversation is plain chat: it keeps its messages and
                             // loses its tools, and no file is touched.
                             DropdownMenuItem(
-                                text = { Text("No folder") },
+                                text = { Text(stringResource(R.string.no_folder)) },
                                 onClick = { wsMenu = false; Chat.setAgent(workspace = "") },
                             )
                             chat.workspaces.forEach { w ->
@@ -715,7 +721,7 @@ private fun Composer() {
                             }
                             HorizontalDivider(color = tokens.line)
                             DropdownMenuItem(
-                                text = { Text("Add a folder…") },
+                                text = { Text(stringResource(R.string.add_folder)) },
                                 leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) },
                                 onClick = { wsMenu = false; pathError = ""; addFolder = true },
                             )
@@ -724,7 +730,7 @@ private fun Composer() {
                     Box {
                         AssistChip(
                             onClick = { modeMenu = true },
-                            label = { Text(modeName(chat.mode)) },
+                            label = { Text(stringResource(modeName(chat.mode))) },
                             trailingIcon = { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(16.dp)) },
                         )
                         DropdownMenu(expanded = modeMenu, onDismissRequest = { modeMenu = false }) {
@@ -732,8 +738,8 @@ private fun Composer() {
                                 DropdownMenuItem(
                                     text = {
                                         Column {
-                                            Text(modeName(m), color = if (m == ConversationSummary.MODE_FULL) tokens.warn else Color.Unspecified)
-                                            Text(modeWhy(m), style = MaterialTheme.typography.bodySmall, color = tokens.muted)
+                                            Text(stringResource(modeName(m)), color = if (m == ConversationSummary.MODE_FULL) tokens.warn else Color.Unspecified)
+                                            Text(stringResource(modeWhy(m)), style = MaterialTheme.typography.bodySmall, color = tokens.muted)
                                         }
                                     },
                                     onClick = { modeMenu = false; Chat.setAgent(mode = m) },
@@ -744,7 +750,7 @@ private fun Composer() {
                 }
                 Spacer(Modifier.weight(1f))
                 if (chat.running) {
-                    FilledTonalButton(onClick = { Chat.stop() }, shape = Corner, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("Stop") }
+                    FilledTonalButton(onClick = { Chat.stop() }, shape = Corner, contentPadding = PaddingValues(horizontal = 16.dp)) { Text(stringResource(R.string.stop)) }
                 } else {
                     val options = if (choose) Decide.parseOptions(optionsText) else emptyList()
                     FilledIconButton(
@@ -774,22 +780,23 @@ private fun Composer() {
                         },
                         enabled = (prompt.isNotBlank() || (images.isNotEmpty() && !choose)) && engine.serverUp && !chat.sending &&
                             decision?.running != true && (!choose || options.size >= 2),
-                    ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = if (choose) "Choose" else "Send") }
+                    ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(if (choose) R.string.choose else R.string.send)) }
                 }
             }
             // A folder is added by its absolute path: the server says what it made of it, and its own
             // words are shown (a relative path, or one that is not a folder, is refused there).
             if (addFolder) {
                 val adding = remember { mutableStateOf(false) }
+                val couldNotAdd = stringResource(R.string.could_not_add_folder)
                 AlertDialog(
                     onDismissRequest = { if (!adding.value) addFolder = false },
-                    title = { Text("Add a folder") },
+                    title = { Text(stringResource(R.string.add_folder_2)) },
                     text = {
                         Column {
-                            Text("A conversation given a folder works in it: it reads and writes its files there, with you approving each change.", style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(R.string.conversation_given_folder_works), style = MaterialTheme.typography.bodyMedium)
                             OutlinedTextField(
                                 value = pathText, onValueChange = { pathText = it; pathError = "" },
-                                label = { Text("Its absolute path") },
+                                label = { Text(stringResource(R.string.absolute_path)) },
                                 placeholder = { Text("/storage/emulated/0/Documents/notes") },
                                 singleLine = true,
                                 isError = pathError.isNotEmpty(),
@@ -808,7 +815,7 @@ private fun Composer() {
                                 Chat.addWorkspace(pathText) { w, why ->
                                     adding.value = false
                                     if (w == null) {
-                                        pathError = why ?: "The folder could not be added."
+                                        pathError = why ?: couldNotAdd
                                         return@addWorkspace
                                     }
                                     // In use straight away: a folder added is a folder chosen.
@@ -818,9 +825,9 @@ private fun Composer() {
                                     addFolder = false
                                 }
                             },
-                        ) { Text(if (adding.value) "Adding…" else "Add") }
+                        ) { Text(stringResource(if (adding.value) R.string.adding else R.string.add)) }
                     },
-                    dismissButton = { TextButton(onClick = { addFolder = false }) { Text("Cancel") } },
+                    dismissButton = { TextButton(onClick = { addFolder = false }) { Text(stringResource(R.string.cancel)) } },
                 )
             }
         }
@@ -838,17 +845,19 @@ private val MODES = listOf(
 )
 
 /** What a mode is called: "Ask", "Read only", "Full". */
-private fun modeName(mode: String): String = when (mode) {
-    ConversationSummary.MODE_READ_ONLY -> "Read only"
-    ConversationSummary.MODE_FULL -> "Full"
-    else -> "Ask"
+@StringRes
+private fun modeName(mode: String): Int = when (mode) {
+    ConversationSummary.MODE_READ_ONLY -> R.string.mode_read_only
+    ConversationSummary.MODE_FULL -> R.string.mode_full
+    else -> R.string.mode_ask
 }
 
 /** What a mode means, said under its name as the web chip says it. */
-private fun modeWhy(mode: String): String = when (mode) {
-    ConversationSummary.MODE_READ_ONLY -> "Reads; changes are refused"
-    ConversationSummary.MODE_FULL -> "Changes files without asking"
-    else -> "Asks before each change"
+@StringRes
+private fun modeWhy(mode: String): Int = when (mode) {
+    ConversationSummary.MODE_READ_ONLY -> R.string.mode_read_only_why
+    ConversationSummary.MODE_FULL -> R.string.mode_full_why
+    else -> R.string.mode_ask_why
 }
 
 /** Up to [limit] bytes of [input]: a file past the largest image allowed is refused without being read whole. */
@@ -895,7 +904,7 @@ private fun WaitingRow(sending: Boolean, prefill: Prefill?) {
                 reading -> if (long) Words.READING_LONG else Words.READING
                 else -> Words.THINKING
             }
-            Text(words, style = MaterialTheme.typography.bodySmall, color = tokens.muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            Text(stringResource(words), style = MaterialTheme.typography.bodySmall, color = tokens.muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             if (prefill?.worthABar == true) {
                 LinearProgressIndicator(
                     progress = { share }, modifier = Modifier.fillMaxWidth().height(3.dp),
@@ -910,7 +919,7 @@ private fun WaitingRow(sending: Boolean, prefill: Prefill?) {
 @Composable
 private fun ChatTitle(title: String?, model: String?) {
     Column {
-        Text(title?.ifEmpty { null } ?: "New chat", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+        Text(title?.ifEmpty { null } ?: stringResource(R.string.new_chat), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
         if (model != null) {
             Text(model, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall, color = tokens.onShellMuted)
         }

@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.annotation.StringRes
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,6 +37,7 @@ import io.bigmoeonedge.app.data.pearson
 import io.bigmoeonedge.app.data.runTitle
 import io.bigmoeonedge.app.data.shareCsv
 import io.bigmoeonedge.app.chat.TurnFigures
+import io.bigmoeonedge.app.chat.asText
 import io.bigmoeonedge.app.chat.Words
 import io.bigmoeonedge.app.data.breakdown
 import io.bigmoeonedge.app.engine.Engine
@@ -45,6 +47,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import io.bigmoeonedge.app.R
 
 /**
  * Reads back the per-token CSVs this app wrote from the server's token events (one per loaded
@@ -94,11 +99,11 @@ fun MetricsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
                 title = {
                     Text(
                         when (view) {
-                            View.COMPARE -> "Compare files"
-                            View.CORRELATE -> "Correlate fields"
-                            View.GLOSSARY -> "What the fields mean"
-                            View.FILE -> picked?.name ?: "Metrics"
-                            View.LIST -> "Metrics"
+                            View.COMPARE -> stringResource(R.string.metrics_compare_files)
+                            View.CORRELATE -> stringResource(R.string.metrics_correlate_fields)
+                            View.GLOSSARY -> stringResource(R.string.metrics_glossary_title)
+                            View.FILE -> picked?.name ?: stringResource(R.string.metrics)
+                            View.LIST -> stringResource(R.string.metrics)
                         },
                         maxLines = 1,
                     )
@@ -106,7 +111,7 @@ fun MetricsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
                 navigationIcon = {
                     if (view != View.LIST || onBack != null) {
                         IconButton(onClick = { back() }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                         }
                     } else {
                         Box(Modifier.padding(start = 16.dp)) { BrandMark(wordmark = false) }
@@ -114,8 +119,8 @@ fun MetricsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
                 },
                 actions = {
                     if (view == View.FILE) {
-                        TextButton(shape = Corner, colors = shellActionColors(), onClick = { view = View.CORRELATE }) { Text("Correlate") }
-                        picked?.let { f -> TextButton(shape = Corner, colors = shellActionColors(), onClick = { shareCsv(context, listOf(f)) }) { Text("Share") } }
+                        TextButton(shape = Corner, colors = shellActionColors(), onClick = { view = View.CORRELATE }) { Text(stringResource(R.string.correlate)) }
+                        picked?.let { f -> TextButton(shape = Corner, colors = shellActionColors(), onClick = { shareCsv(context, listOf(f)) }) { Text(stringResource(R.string.share)) } }
                     }
                     if (view == View.LIST || view == View.FILE || view == View.COMPARE) {
                         TextButton(shape = Corner, colors = shellActionColors(), onClick = { view = View.GLOSSARY }) { Text("?") }
@@ -128,12 +133,15 @@ fun MetricsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
             if (view == View.LIST && selection.isNotEmpty()) {
                 BottomAppBar {
                     Spacer(Modifier.width(12.dp))
-                    Text("${selection.size} selected", modifier = Modifier.weight(1f), fontSize = 13.sp)
-                    TextButton(shape = Corner, onClick = { shareCsv(context, selection) }) { Text("Share") }
+                    Text(
+                        pluralStringResource(R.plurals.items_selected, selection.size, selection.size),
+                        modifier = Modifier.weight(1f), fontSize = 13.sp,
+                    )
+                    TextButton(shape = Corner, onClick = { shareCsv(context, selection) }) { Text(stringResource(R.string.share)) }
                     TextButton(shape = Corner,
                         onClick = { view = View.COMPARE },
                         enabled = selection.size == 2,
-                    ) { Text("Compare") }
+                    ) { Text(stringResource(R.string.compare)) }
                     Spacer(Modifier.width(8.dp))
                 }
             }
@@ -170,8 +178,8 @@ private fun RecordSwitch() {
     var on by remember { mutableStateOf(AppPrefs.metricsCsv(context)) }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
         SwitchRow(
-            "Record",
-            "Write a per-token CSV for each model loaded from now on, to compare runs or attach to a report.",
+            stringResource(R.string.record),
+            stringResource(R.string.record_help),
             on,
         ) { v -> on = v; AppPrefs.setMetricsCsv(context, v) }
     }
@@ -189,17 +197,18 @@ private fun FileList(
     val stamp = SimpleDateFormat("d MMM HH:mm:ss", Locale.getDefault())
     // A run's identity, not its filename: the model's initial and each turn's tok/s, read from the
     // preamble and summaries. Computed once per file list — the files are small and few.
-    val titles = remember(files) { files.associateWith { runTitle(it) } }
+    val context = LocalContext.current
+    val text = remember(context) { context.asText() }
+    val titles = remember(files, text) { files.associateWith { runTitle(it, text) } }
     LazyColumn(modifier.fillMaxSize()) {
         item { LiveCard() }
         item { RecordSwitch() }
         if (files.isEmpty()) {
             item {
                 Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("No metrics files yet.", fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.no_metrics_files_yet), fontWeight = FontWeight.Medium)
                     Text(
-                        "Turn on Record above, then load a model and send a message. One file is written " +
-                            "per loaded model, covering every turn in it. Tick two to compare them.",
+                        stringResource(R.string.metrics_empty_hint),
                         fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -224,7 +233,7 @@ private fun FileList(
                         fontSize = 11.sp, maxLines = 1,
                     )
                 },
-                trailingContent = { TextButton(shape = Corner, onClick = { onDelete(f) }) { Text("Delete") } },
+                trailingContent = { TextButton(shape = Corner, onClick = { onDelete(f) }) { Text(stringResource(R.string.delete)) } },
                 modifier = Modifier.clickable(onClick = { onPick(f) }),
             )
             HorizontalDivider()
@@ -235,6 +244,7 @@ private fun FileList(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CsvView(file: File, modifier: Modifier) {
+    val text = remember(LocalContext.current) { LocalContext.current.asText() }
     val glossary = rememberGlossary()
     // One row per token — thousands at worst, ~112 bytes each — so the whole file fits in memory
     // and there is nothing to gain from streaming it.
@@ -257,11 +267,11 @@ private fun CsvView(file: File, modifier: Modifier) {
             item {
                 Surface(color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(csv.label(glossary), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Text(csv.label(glossary, text), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         // The session's facts at a glance, as the server reported them at load.
                         Text(
                             PreambleFacts.all.filter { it.key != PreambleFacts.MODEL }
-                                .mapNotNull { f -> csv.info[f.key]?.let { "${f.label} ${glossary.value(f.key, it)}" } }
+                                .mapNotNull { f -> csv.info[f.key]?.let { "${text.get(f.label)} ${glossary.value(f.key, it, text)}" } }
                                 .joinToString(" · "),
                             fontSize = 11.sp,
                         )
@@ -271,14 +281,14 @@ private fun CsvView(file: File, modifier: Modifier) {
                         // just the speed) are the ones a saved run is least able to state
                         // otherwise. Everything the file says is one tap away, and stays one tap
                         // away as the engine grows knobs. See #136.
-                        val rows = remember(csv, glossary) { glossary.rows(csv.info) }
+                        val rows = remember(csv, glossary, text) { glossary.rows(csv.info, text) }
                         TextButton(shape = Corner,
                             onClick = { showConfig = !showConfig },
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                         ) {
                             Text(
-                                if (showConfig) "Hide full configuration"
-                                else "Full configuration (${rows.size} settings)",
+                                if (showConfig) stringResource(R.string.hide_full_configuration)
+                                else stringResource(R.string.fmt_full_configuration, rows.size),
                                 fontSize = 11.sp,
                             )
                         }
@@ -341,6 +351,7 @@ private fun Cell(text: String, bold: Boolean = false) {
 @Composable
 private fun CompareView(fa: File, fb: File, modifier: Modifier) {
     val glossary = rememberGlossary()
+    val text = remember(LocalContext.current) { LocalContext.current.asText() }
     val a = remember(fa) { Csv.read(fa) }
     val b = remember(fb) { Csv.read(fb) }
     // Only columns both files actually have: plotting a series against a blank is not a comparison.
@@ -357,7 +368,7 @@ private fun CompareView(fa: File, fb: File, modifier: Modifier) {
     val colorB = MaterialTheme.colorScheme.error
 
     if (metrics.isEmpty()) {
-        Box(modifier.fillMaxSize().padding(12.dp)) { Text("These two files share no numeric column.", fontSize = 13.sp) }
+        Box(modifier.fillMaxSize().padding(12.dp)) { Text(stringResource(R.string.these_two_files_share), fontSize = 13.sp) }
         return
     }
 
@@ -368,7 +379,7 @@ private fun CompareView(fa: File, fb: File, modifier: Modifier) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box {
-            OutlinedButton(shape = Corner, onClick = { expanded = true }) { Text(metric.ifEmpty { "pick a column" }) }
+            OutlinedButton(shape = Corner, onClick = { expanded = true }) { Text(metric.ifEmpty { stringResource(R.string.pick_a_column) }) }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 metrics.forEach { m ->
                     DropdownMenuItem(
@@ -384,16 +395,15 @@ private fun CompareView(fa: File, fb: File, modifier: Modifier) {
         val sb = b.column(metric).orEmpty()
         LineChart(sa, sb, colorA, colorB, Modifier.fillMaxWidth().height(240.dp))
 
-        Legend(fa.name, a.label(glossary), colorA, sa)
-        Legend(fb.name, b.label(glossary), colorB, sb)
+        Legend(fa.name, a.label(glossary, text), colorA, sa)
+        Legend(fb.name, b.label(glossary, text), colorB, sb)
         Text(
-            "x = token index within the file (turns run end to end). Both series share one y scale, " +
-                "which is the only way the comparison means anything.",
+            stringResource(R.string.compare_chart_hint),
             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         // The full configuration of each run, changed settings highlighted — not just the diff, so a
         // setting that stayed the same (was dense=warm in both?) is still there to read.
-        Text("Configuration", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.configuration), fontSize = 13.sp, fontWeight = FontWeight.Bold)
         FullConfig(a, colorA, changed)
         FullConfig(b, colorB, changed)
     }
@@ -411,8 +421,9 @@ private fun Legend(name: String, label: String, color: Color, series: List<Float
             Text(name, fontFamily = CodeFont, fontSize = 10.sp, maxLines = 1,
                  color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                if (vals.isEmpty()) "no data" else
-                    "n=${vals.size}  min=${fmt(vals.min())}  mean=${fmt(vals.average().toFloat())}  max=${fmt(vals.max())}",
+                if (vals.isEmpty()) stringResource(R.string.no_data) else
+                    stringResource(R.string.fmt_series_stats, vals.size, fmt(vals.min()),
+                        fmt(vals.average().toFloat()), fmt(vals.max())),
                 fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -433,9 +444,10 @@ private fun rememberGlossary(): ConfigGlossary {
  */
 @Composable
 private fun FullConfig(csv: Csv, accent: Color, changed: Set<String>) {
+    val text = remember(LocalContext.current) { LocalContext.current.asText() }
     val glossary = rememberGlossary()
     if (csv.info.isEmpty()) {
-        Text("No run header in this file — its configuration is unknown.",
+        Text(stringResource(R.string.no_run_header_file),
              fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
         return
     }
@@ -445,7 +457,7 @@ private fun FullConfig(csv: Csv, accent: Color, changed: Set<String>) {
                 Canvas(Modifier.size(12.dp)) { drawRect(accent) }
                 Text(csv.info["model"] ?: "run", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
-            ConfigRows(glossary.rows(csv.info), accent, changed)
+            ConfigRows(glossary.rows(csv.info, text), accent, changed)
         }
     }
 }
@@ -504,7 +516,7 @@ private fun LineChart(a: List<Float?>, b: List<Float?>, colorA: Color, colorB: C
     val grid = MaterialTheme.colorScheme.outlineVariant
     val all = (a + b).filterNotNull()
     if (all.isEmpty()) {
-        Box(modifier) { Text("nothing to plot", fontSize = 12.sp) }
+        Box(modifier) { Text(stringResource(R.string.nothing_plot), fontSize = 12.sp) }
         return
     }
     var lo = all.min()
@@ -533,12 +545,12 @@ private fun LineChart(a: List<Float?>, b: List<Float?>, colorA: Color, colorB: C
 /** "lower is better" / "higher is better" / "depends", coloured, in three characters plus a word. */
 @Composable
 private fun BetterBadge(better: Better) {
-    val (text, color) = when (better) {
-        Better.LOWER -> "↓ lower better" to MaterialTheme.colorScheme.primary
-        Better.HIGHER -> "↑ higher better" to MaterialTheme.colorScheme.primary
-        Better.NEUTRAL -> "– depends" to MaterialTheme.colorScheme.onSurfaceVariant
+    val (words, color) = when (better) {
+        Better.LOWER -> stringResource(R.string.metric_better_lower) to MaterialTheme.colorScheme.primary
+        Better.HIGHER -> stringResource(R.string.metric_better_higher) to MaterialTheme.colorScheme.primary
+        Better.NEUTRAL -> stringResource(R.string.metric_better_neutral) to MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Text(text, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = color)
+    Text(words, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = color)
 }
 
 /** The one-line meaning of the currently plotted column, under a chart or a picker. */
@@ -547,10 +559,10 @@ private fun FieldNote(name: String) {
     val f = MetricFields.of(name) ?: return
     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(f.short, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text(stringResource(f.short), fontSize = 12.sp, fontWeight = FontWeight.Medium)
             BetterBadge(f.better)
         }
-        Text(f.measures, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(f.measures), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -562,9 +574,8 @@ private fun GlossaryView(modifier: Modifier) {
         // with, the columns say what it then measured.
         item {
             GlossarySection(
-                "Per-token columns",
-                "One row per generated token. \"depends\" means neither direction is simply good — a " +
-                    "bigger cache buys hits but risks the reclaim war, and mem_available lies.",
+                stringResource(R.string.per_token_columns),
+                stringResource(R.string.per_token_columns_help),
                 top = 10.dp,
             )
         }
@@ -574,8 +585,8 @@ private fun GlossaryView(modifier: Modifier) {
                     Text(f.name, fontFamily = CodeFont, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     BetterBadge(f.better)
                 }
-                Text(f.short, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                Text(f.measures, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(f.short), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(f.measures), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             HorizontalDivider()
         }
@@ -584,28 +595,30 @@ private fun GlossaryView(modifier: Modifier) {
         // (predict_spec_max) is actively misleading read as a bare number.
         item {
             GlossarySection(
-                "Run configuration",
-                "The preamble at the top of every file: what the run was configured with, as opposed " +
-                    "to what it measured. Two files whose engine, dropping or prediction differ are " +
-                    "two experiments, not a comparison.",
+                stringResource(R.string.run_configuration),
+                stringResource(R.string.run_configuration_help),
                 top = 24.dp,
             )
         }
         items(PreambleFacts.all) { f ->
-            GlossaryEntry(f.key, f.label, f.what)
+            GlossaryEntry(f.key, stringResource(f.label), stringResource(f.what))
         }
         // Every setting, from the parameter table: its label and help are the engine's own words,
         // so a reader who follows a setting into Settings or the code finds the same sentence.
         if (glossary.params.isEmpty()) {
             item {
                 Text(
-                    "The settings are explained by the engine's parameter table, which arrives once the engine is running.",
+                    stringResource(R.string.glossary_needs_engine),
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
         items(glossary.params) { p ->
-            GlossaryEntry(ConfigGlossary.preambleKey(p.key), p.label + if (p.lossy) " (changes the reply)" else "", p.help)
+            GlossaryEntry(
+                ConfigGlossary.preambleKey(p.key),
+                p.label + if (p.lossy) stringResource(R.string.glossary_lossy_mark) else "",
+                p.help,
+            )
         }
     }
 }
@@ -665,17 +678,17 @@ private fun CorrelateView(file: File, modifier: Modifier) {
     )
 
     if (cols.isEmpty()) {
-        Box(modifier.fillMaxSize().padding(12.dp)) { Text("This file has no numeric columns to correlate.", fontSize = 13.sp) }
+        Box(modifier.fillMaxSize().padding(12.dp)) { Text(stringResource(R.string.file_has_no_numeric), fontSize = 13.sp) }
         return
     }
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (csv.info.isNotEmpty()) Text(csv.label(rememberGlossary()), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        if (csv.info.isNotEmpty()) Text(csv.label(rememberGlossary(), LocalContext.current.asText()), fontSize = 12.sp, fontWeight = FontWeight.Medium)
 
         Box {
-            OutlinedButton(shape = Corner, onClick = { expanded = true }) { Text("Fields (${chosen.size})") }
+            OutlinedButton(shape = Corner, onClick = { expanded = true }) { Text(stringResource(R.string.fmt_fields, chosen.size)) }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 cols.forEach { c ->
                     DropdownMenuItem(
@@ -711,34 +724,34 @@ private fun CorrelateView(file: File, modifier: Modifier) {
                 Column {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(name, fontFamily = CodeFont, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        if (i == 0) Text("pivot", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
-                        else if (r != null) Text("r=${fmt(r)} ${corrWord(r)}", fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        if (i == 0) Text(stringResource(R.string.pivot), fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                        else if (r != null) Text(stringResource(R.string.fmt_r_and_word, fmt(r), stringResource(corrWord(r))), fontSize = 11.sp, fontWeight = FontWeight.Medium)
                     }
-                    if (col != null) Text(col.short, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (col != null) Text(stringResource(col.short), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (vals.isNotEmpty()) Text(
-                        "min=${fmt(vals.min())}  max=${fmt(vals.max())}",
+                        stringResource(R.string.fmt_min_max, fmt(vals.min()), fmt(vals.max())),
                         fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
         }
         Text(
-            "Each line is squashed to its own 0..1, so only the SHAPES compare — the legend keeps the " +
-                "real range. r is vs the first field (the pivot): near ±1 they move together, near 0 they do not.",
+            stringResource(R.string.correlate_chart_hint),
             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         // The run this file came from, in full — the correlations mean nothing without knowing the
         // configuration that produced them.
-        Text("Configuration", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.configuration), fontSize = 13.sp, fontWeight = FontWeight.Bold)
         FullConfig(csv, MaterialTheme.colorScheme.primary, emptySet())
     }
 }
 
 /** How to say a correlation out loud, so the number is not the only cue. */
-private fun corrWord(r: Float): String = when {
-    abs(r) >= 0.8f -> if (r > 0) "moves together" else "moves opposite"
-    abs(r) >= 0.4f -> if (r > 0) "loosely together" else "loosely opposite"
-    else -> "unrelated"
+@StringRes
+private fun corrWord(r: Float): Int = when {
+    abs(r) >= 0.8f -> if (r > 0) R.string.corr_moves_together else R.string.corr_moves_opposite
+    abs(r) >= 0.4f -> if (r > 0) R.string.corr_loosely_together else R.string.corr_loosely_opposite
+    else -> R.string.corr_unrelated
 }
 
 /**
@@ -751,7 +764,7 @@ private fun corrWord(r: Float): String = when {
 private fun MultiLineChart(series: List<List<Float?>>, palette: List<Color>, modifier: Modifier) {
     val grid = MaterialTheme.colorScheme.outlineVariant
     if (series.all { it.filterNotNull().isEmpty() }) {
-        Box(modifier) { Text("pick at least one field", fontSize = 12.sp) }
+        Box(modifier) { Text(stringResource(R.string.pick_at_least_one), fontSize = 12.sp) }
         return
     }
     val n = maxOf(series.maxOfOrNull { it.size } ?: 2, 2)
@@ -778,24 +791,24 @@ private fun MultiLineChart(series: List<List<Float?>>, palette: List<Color>, mod
  */
 @Composable
 private fun LiveCard() {
+    val context = LocalContext.current
     val engine by Engine.state.collectAsStateWithLifecycle()
     val t = engine.live
-    val loc = Locale.US
     ElevatedCard(Modifier.fillMaxWidth().padding(12.dp)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val model = engine.info?.model
             if (model == null) {
-                Text("No model loaded.", fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.no_model_loaded), fontWeight = FontWeight.Medium)
                 return@Column
             }
             if (t.step == 0 && t.avgTokensPerSecond <= 0) {
-                Text("${model.name}: nothing generated yet.", fontWeight = FontWeight.Medium)
+                Text(context.getString(R.string.fmt_nothing_generated, model.name), fontWeight = FontWeight.Medium)
                 return@Column
             }
             val done = t.avgTokensPerSecond > 0
             Text(
-                if (done) String.format(loc, "%.2f tok/s   avg (%d tokens)", t.avgTokensPerSecond, t.step)
-                else String.format(loc, "%.2f tok/s   (token %d/%d)", t.tokensPerSecond, t.step, t.steps),
+                if (done) context.getString(R.string.fmt_tps_avg, t.avgTokensPerSecond, t.step)
+                else context.getString(R.string.fmt_tps_progress, t.tokensPerSecond, t.step, t.steps),
                 fontWeight = FontWeight.Bold, fontSize = 18.sp,
             )
             // A model held whole in memory still has its speeds, its time split and its prompt figures:
@@ -803,65 +816,70 @@ private fun LiveCard() {
             val streamed = model.streaming
             if (!streamed) {
                 Text(
-                    "This model runs without streaming, so the disk and cache figures are not measured.",
+                    stringResource(R.string.no_streaming_no_disk_figures),
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             val b = breakdown(t)
             if (b.wallMs > 0.0) {
-                Text(String.format(loc, "%.0f ms/token  →  %.2f tok/s", b.wallMs, 1000.0 / b.wallMs), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(context.getString(R.string.fmt_ms_per_token, b.wallMs, 1000.0 / b.wallMs), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             }
             val last = engine.lastDone?.takeIf { done }
             if (last == null) {
                 // While it writes: what the token now waits for, and what it finds in memory.
                 if (streamed && b.wallMs > 0) {
                     Text(
-                        String.format(loc, "Now: waiting for the disk %.0f%% of each token's time", 100.0 * b.flashWaitMs / b.wallMs),
+                        context.getString(R.string.fmt_now_waiting_disk, 100.0 * b.flashWaitMs / b.wallMs),
                         fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 if (t.cacheHitPct >= 0) {
-                    Text(String.format(loc, "${Words.CACHE} %.0f%%", t.cacheHitPct), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(context.getString(R.string.fmt_cache_hit_pct, context.getString(Words.CACHE), t.cacheHitPct), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Now, of the parts each token needs" + if (t.cacheBudgetMib > 0) String.format(loc, " · cache %.0f MiB", t.cacheBudgetMib) else "",
+                        context.getString(R.string.now_parts_each_token) + if (t.cacheBudgetMib > 0) context.getString(R.string.fmt_midot_cache_mib, t.cacheBudgetMib) else "",
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             } else {
                 val split = TurnFigures.timeShares(last)
                 if (split.isNotEmpty()) {
-                    Text("Last answer: where each token's time went", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text(stringResource(R.string.last_answer_where_each), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                     val colours = mapOf(
                         "compute" to MaterialTheme.colorScheme.primary, "disk" to MaterialTheme.colorScheme.tertiary,
                         "mgmt" to MaterialTheme.colorScheme.secondary, "other" to MaterialTheme.colorScheme.outline,
                     )
-                    val labels = mapOf("compute" to "Computing", "disk" to "Waiting for disk", "mgmt" to "Managing the cache", "other" to "Other")
+                    val labels = mapOf(
+                        "compute" to context.getString(R.string.share_computing),
+                        "disk" to context.getString(R.string.share_waiting_disk),
+                        "mgmt" to context.getString(R.string.share_managing_cache),
+                        "other" to context.getString(R.string.share_other),
+                    )
                     split.forEach { p -> ShareRow(labels.getValue(p.key), p.pct, colours.getValue(p.key)) }
                 }
                 val hit = last.optDouble("cache_hit_pct", -1.0)
-                if (hit >= 0) Text("${Words.CACHE}: ${Math.round(hit)} of every 100 parts", fontSize = 13.sp)
+                if (hit >= 0) Text(context.getString(R.string.fmt_cache_of_parts, context.getString(Words.CACHE), Math.round(hit)), fontSize = 13.sp)
             }
             if (b.cpuBusyPct >= 0.0) {
-                val diag = String.format(loc, "CPU %.0f%% busy", b.cpuBusyPct) +
-                    if (b.faultsPerToken >= 0.0) String.format(loc, "  ·  %.0f faults/tok", b.faultsPerToken) else ""
+                val diag = context.getString(R.string.fmt_cpu_busy, b.cpuBusyPct) +
+                    if (b.faultsPerToken >= 0.0) context.getString(R.string.fmt_faults_per_token, b.faultsPerToken) else ""
                 Text(diag, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            engine.cpuTempC?.let { Text(String.format(loc, "CPU %.1f°C", it), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            engine.cpuTempC?.let { Text(context.getString(R.string.fmt_cpu_temp, it), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (done) {
-                val prefill = if (t.prefillTps > 0) String.format(loc, "prefill %.1f tok/s", t.prefillTps) else ""
-                val ttft = if (t.ttftS >= 0) String.format(loc, "TTFT %.2fs", t.ttftS) else ""
+                val prefill = if (t.prefillTps > 0) context.getString(R.string.fmt_prefill_tps, t.prefillTps) else ""
+                val ttft = if (t.ttftS >= 0) context.getString(R.string.fmt_ttft, t.ttftS) else ""
                 if (prefill.isNotEmpty() || ttft.isNotEmpty()) Text(listOf(prefill, ttft).filter { it.isNotEmpty() }.joinToString("   ·   "), fontSize = 13.sp)
-                val read = if (streamed && t.readMib >= 0) String.format(loc, "streamed %.0f MB", t.readMib) else ""
-                val cache = if (streamed && t.cacheResidentMib >= 0) String.format(loc, "cache %.0f/%.0f MiB", t.cacheResidentMib, t.cacheBudgetMib) else ""
+                val read = if (streamed && t.readMib >= 0) context.getString(R.string.fmt_streamed_mb, t.readMib) else ""
+                val cache = if (streamed && t.cacheResidentMib >= 0) context.getString(R.string.fmt_cache_mib_pair, t.cacheResidentMib, t.cacheBudgetMib) else ""
                 if (read.isNotEmpty() || cache.isNotEmpty()) Text(listOf(read, cache).filter { it.isNotEmpty() }.joinToString("   ·   "), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 // The cache's own account, which a field report could only read from the command line.
-                val again = if (streamed && t.cacheBudgetMib > 0 && t.cacheRereadsPerTok >= 0) String.format(loc, "read again %.1f parts per token", t.cacheRereadsPerTok) else ""
-                val wait = if (streamed && t.readMib > 0 && t.avgFlashWaitMs >= 0) String.format(loc, "waiting for disk %.0f ms per token", t.avgFlashWaitMs) else ""
+                val again = if (streamed && t.cacheBudgetMib > 0 && t.cacheRereadsPerTok >= 0) context.getString(R.string.fmt_read_again, t.cacheRereadsPerTok) else ""
+                val wait = if (streamed && t.readMib > 0 && t.avgFlashWaitMs >= 0) context.getString(R.string.fmt_wait_disk_ms, t.avgFlashWaitMs) else ""
                 if (again.isNotEmpty() || wait.isNotEmpty()) Text(listOf(again, wait).filter { it.isNotEmpty() }.joinToString("   ·   "), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (t.mtpDecodes > 0 && t.mtpDrafted > 0) {
                     Text(
-                        String.format(loc, "guessing: %d/%d kept (%.0f%%), %.2f tok per pass, %.2f tok/s real",
-                            t.mtpAccepted, t.mtpDrafted, t.mtpAcceptancePct, t.mtpTokensPerDecode, t.effectiveTokensPerSecond),
+                        context.getString(R.string.fmt_guessing, t.mtpAccepted, t.mtpDrafted,
+                            t.mtpAcceptancePct, t.mtpTokensPerDecode, t.effectiveTokensPerSecond),
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

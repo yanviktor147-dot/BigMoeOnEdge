@@ -24,6 +24,8 @@ import io.bigmoeonedge.app.engine.openAppSettings
 import io.bigmoeonedge.app.engine.text
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import io.bigmoeonedge.app.R
 
 /**
  * The status line over every screen (docs/screens.md, "The status line"): what the engine asks a
@@ -51,18 +53,28 @@ fun EngineStatusLine(onChat: Boolean, onOpenModels: () -> Unit, onOpenSetting: (
     val catalog = engine.models?.catalog.orEmpty()
     val downloads = remember(live, catalog) { downloadSummary(runningTransfers(catalog, live) { ModelDownloader.entryProgress(context, it, live) }) }
 
-    val toSettings = "Allow" to { openAppSettings(context) }
-    val toModels = "Choose one" to onOpenModels
+    // A label a person reads is read here, once: a lambda cannot reach resources itself.
+    val toSettings = stringResource(R.string.allow) to { openAppSettings(context) }
+    val toModels = stringResource(R.string.choose_one) to onOpenModels
+    val msgEngineError = stringResource(R.string.fmt_engine_error, info?.error?.take(120).orEmpty())
+    val wordsUnreachable = stringResource(Words.UNREACHABLE)
+    val wordsConnecting = stringResource(Words.CONNECTING)
+    val wordsMeasuring = stringResource(Words.MEASURING)
+    val wordsLoading = stringResource(Words.LOADING)
+    val wordsNoModel = stringResource(Words.NO_MODEL)
+    val wordsWriting = stringResource(Words.WRITING_UNSEEN)
+    val labelModels = stringResource(R.string.models)
+    val labelStop = stringResource(R.string.stop)
     val (text, action) = when {
         !engine.serverUp && engine.networkDenied -> engine.serverError.orEmpty() to toSettings
-        !engine.serverUp -> (engine.serverError?.lineSequence()?.firstOrNull()?.take(120) ?: Words.UNREACHABLE) to null
-        info == null -> Words.CONNECTING to null
-        info.state == "planning" -> Words.MEASURING to null
-        info.state == "loading" -> Words.LOADING to null
-        info.state == "error" -> "Engine error: ${info.error.take(120)}" to toModels.copy(first = "Models")
-        info.model == null -> Words.NO_MODEL to toModels
+        !engine.serverUp -> (engine.serverError?.lineSequence()?.firstOrNull()?.take(120) ?: wordsUnreachable) to null
+        info == null -> wordsConnecting to null
+        info.state == "planning" -> wordsMeasuring to null
+        info.state == "loading" -> wordsLoading to null
+        info.state == "error" -> msgEngineError to toModels.copy(first = labelModels)
+        info.model == null -> wordsNoModel to toModels
         info.generating && !(onChat && (chat.running || chat.sending)) ->
-            Words.WRITING_UNSEEN to ("Stop" to { scope.launch { Engine.cancel() }; Unit })
+            wordsWriting to (labelStop to { scope.launch { Engine.cancel() }; Unit })
         else -> null to null
     }
     if (text != null || downloads != null) Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
@@ -82,12 +94,12 @@ fun EngineStatusLine(onChat: Boolean, onOpenModels: () -> Unit, onOpenSetting: (
             Row(Modifier.padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(ctx.text(), fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 TextButton(shape = Corner, onClick = { onOpenSetting(ctx.key) }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                    Text("Raise ${ctx.label}", fontSize = 12.sp)
+                    Text(stringResource(R.string.fmt_raise, ctx.label), fontSize = 12.sp)
                 }
                 IconButton(onClick = {
                     AppPrefs.setCtxWarningDismissed(context, ctx.dismissKey)
                     dismissed = ctx.dismissKey
-                }) { Icon(Icons.Filled.Close, contentDescription = "Dismiss the context warning") }
+                }) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.dismiss_context_warning)) }
             }
         }
     }

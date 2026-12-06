@@ -51,6 +51,8 @@ import io.bigmoeonedge.app.engine.settingsCards
 import io.bigmoeonedge.app.engine.valueSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import io.bigmoeonedge.app.R
 
 /** The open state's keys for the app's own sections: never a group of the table, whose keys are the engine's. */
 private const val APP_SECTION = " app"
@@ -89,10 +91,10 @@ fun SettingsScreen(modifier: Modifier = Modifier, target: String = "", onLanded:
     var confirmReset by remember { mutableStateOf(false) }
 
     fun set(key: String, value: Any?) = scope.launch {
-        Engine.setConfig(mapOf(key to value)).onFailure { snackbar.showSnackbar(it.message ?: "not saved") }
+        Engine.setConfig(mapOf(key to value)).onFailure { snackbar.showSnackbar(it.message ?: context.getString(R.string.not_saved)) }
     }
     fun reset(keys: List<String>) = scope.launch {
-        Engine.setConfig(emptyMap(), keys).onFailure { snackbar.showSnackbar(it.message ?: "not reset") }
+        Engine.setConfig(emptyMap(), keys).onFailure { snackbar.showSnackbar(it.message ?: context.getString(R.string.not_reset)) }
     }
 
     val params = engine.params
@@ -120,7 +122,7 @@ fun SettingsScreen(modifier: Modifier = Modifier, target: String = "", onLanded:
 
     Scaffold(
         modifier = modifier,
-        topBar = { TopAppBar(title = { Text("Settings") }, navigationIcon = { Box(Modifier.padding(start = 16.dp)) { BrandMark(wordmark = false) } }, colors = shellTopBarColors()) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.settings)) }, navigationIcon = { Box(Modifier.padding(start = 16.dp)) { BrandMark(wordmark = false) } }, colors = shellTopBarColors()) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(
@@ -132,35 +134,35 @@ fun SettingsScreen(modifier: Modifier = Modifier, target: String = "", onLanded:
             val ctx = contextWarning(engine.info?.model.takeIf { engine.serverUp && engine.info?.ready == true }, params)
             ShareSection(openCards[SHARE_SECTION] == true, { openCards = openCards + (SHARE_SECTION to it) }, engine.port, ctx) { jump = it }
             val lookOpen = openCards[LOOK_SECTION] == true
-            FoldCard("Appearance", "", lookOpen, onToggle = { openCards = openCards + (LOOK_SECTION to !lookOpen) }) {
+            FoldCard(stringResource(R.string.appearance), "", lookOpen, onToggle = { openCards = openCards + (LOOK_SECTION to !lookOpen) }) {
                 Appearance()
             }
             if (cfg != null && engine.ready && (cfg.reloadRequired || cfg.reloadKeys.isNotEmpty())) {
                 ElevatedCard(Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Some changes only take effect after the model is reloaded.", fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text(stringResource(R.string.some_changes_only_take), fontSize = 13.sp, modifier = Modifier.weight(1f))
                         TextButton(
                             shape = Corner, enabled = cfg.valid,
-                            onClick = { scope.launch { Engine.load(null).onFailure { snackbar.showSnackbar(it.message ?: "reload failed") } } },
-                        ) { Text("Reload") }
+                            onClick = { scope.launch { Engine.load(null).onFailure { snackbar.showSnackbar(it.message ?: context.getString(R.string.reload_failed)) } } },
+                        ) { Text(stringResource(R.string.reload)) }
                     }
                 }
             }
             if (cfg != null && !cfg.valid) {
-                Text("This configuration does not validate: ${cfg.error}. Loading a model is refused until it is fixed.", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                Text(stringResource(R.string.config_does_not_validate, cfg.error.orEmpty()), color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
             }
 
             // While the engine restarts (a sharing change, a new key) the rows stay where they are, so the
             // page keeps its length and its scroll; a line above says why a change waits.
             if (!engine.serverUp) {
                 Text(
-                    if (params != null) "The engine is restarting; changes apply once it is back." else "The engine is not running.",
+                    stringResource(if (params != null) R.string.engine_restarting_changes_wait else R.string.engine_not_running),
                     color = if (params != null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                     fontSize = 13.sp,
                 )
             }
             when {
-                settable == null || cfg == null -> if (engine.serverUp) Text("Waiting for the engine…", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                settable == null || cfg == null -> if (engine.serverUp) Text(stringResource(R.string.waiting_engine), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else -> {
                     val decisions = remember(cfg.plan) { cfg.plan.orEmpty().associateBy { it.knob } }
                     val mine = remember(settable, cfg) { setByYou(settable, cfg) }
@@ -173,22 +175,21 @@ fun SettingsScreen(modifier: Modifier = Modifier, target: String = "", onLanded:
 
                     if (resettable.isNotEmpty()) {
                         TextButton(shape = Corner, onClick = { confirmReset = true }, contentPadding = PaddingValues(horizontal = 0.dp)) {
-                            Text("Reset all my values (${resettable.size})", fontSize = 13.sp)
+                            Text(stringResource(R.string.fmt_reset_all_values, resettable.size), fontSize = 13.sp)
                         }
                     }
                     if (confirmReset) {
                         AlertDialog(
                             onDismissRequest = { confirmReset = false },
-                            title = { Text("Reset all your values?") },
+                            title = { Text(stringResource(R.string.reset_all_values)) },
                             text = {
                                 Text(
-                                    "Your ${resettable.size} ${if (resettable.size == 1) "value goes" else "values go"} back to the engine's " +
-                                        "default, or to the plan's where it decided one. What the engine was launched with and the model stay.",
+                                    pluralStringResource(R.plurals.reset_values_body, resettable.size, resettable.size),
                                     fontSize = 13.sp,
                                 )
                             },
-                            confirmButton = { TextButton(shape = Corner, onClick = { confirmReset = false; reset(resettable) }) { Text("Reset") } },
-                            dismissButton = { TextButton(shape = Corner, onClick = { confirmReset = false }) { Text("Keep") } },
+                            confirmButton = { TextButton(shape = Corner, onClick = { confirmReset = false; reset(resettable) }) { Text(stringResource(R.string.reset)) } },
+                            dismissButton = { TextButton(shape = Corner, onClick = { confirmReset = false }) { Text(stringResource(R.string.keep)) } },
                         )
                     }
 
@@ -196,7 +197,7 @@ fun SettingsScreen(modifier: Modifier = Modifier, target: String = "", onLanded:
                     // they set is out of sight, each has its way back, and a reset returns it to its group.
                     if (mine.isNotEmpty()) {
                         val open = openCards[MINE_SECTION] == true
-                        FoldCard("Set by you · ${mine.size}", "", open, onToggle = { openCards = openCards + (MINE_SECTION to !open) }) {
+                        FoldCard(stringResource(R.string.fmt_set_by_you, mine.size), "", open, onToggle = { openCards = openCards + (MINE_SECTION to !open) }) {
                             mine.forEach { spec ->
                                 ParamRow(
                                     spec, cfg, decisions[spec.key], readOnly = false, landing = landedMine && spec.key == landedOn,
@@ -219,9 +220,8 @@ fun SettingsScreen(modifier: Modifier = Modifier, target: String = "", onLanded:
                     if (advanced.isNotEmpty()) {
                         val advOpen = openCards[ADVANCED_SECTION] == true
                         FoldCard(
-                            "Advanced settings · ${advanced.sumOf { it.params.size }}",
-                            "Everything else the engine lets you set, which the plan usually decides: the devices that run " +
-                                "the prompt and the answer, the cache, the reads, and the experimental and debug options.",
+                            stringResource(R.string.fmt_advanced_settings, advanced.sumOf { it.params.size }),
+                            stringResource(R.string.advanced_settings_help),
                             advOpen, onToggle = { openCards = openCards + (ADVANCED_SECTION to !advOpen) },
                         ) {
                             advanced.forEach { c ->
@@ -243,19 +243,19 @@ fun SettingsScreen(modifier: Modifier = Modifier, target: String = "", onLanded:
 
             HorizontalDivider(color = tokens.line)
             val appOpen = openCards[APP_SECTION] == true
-            FoldCard("This app", "How this phone runs the engine.", appOpen, onToggle = { openCards = openCards + (APP_SECTION to !appOpen) }) {
+            FoldCard(stringResource(R.string.app), stringResource(R.string.app_card_help), appOpen, onToggle = { openCards = openCards + (APP_SECTION to !appOpen) }) {
                 AppSettings(engine.serverUp)
             }
             // Always here, on every front-end: a switch elsewhere hid it, and the person could not find it (#465).
             BmoeCard(Modifier.clickable(onClick = onOpenMetrics), padding = 12.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Metrics", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.metrics), fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
                     Text(">", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Hint("The live figures of the current answer, and the CSV recording.")
+                Hint(stringResource(R.string.metrics_card_help))
             }
             if (io.bigmoeonedge.app.BuildConfig.RELEASE_UPDATES) Updates(engine.serverUp)
-            engine.info?.let { Text("Engine ${it.version}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            engine.info?.let { Text(stringResource(R.string.fmt_engine_version, it.version), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -309,20 +309,20 @@ private fun ShareSection(open: Boolean, onOpen: (Boolean) -> Unit, port: Int?, c
     }
     val first = lan.firstOrNull()
     FoldCard(
-        "Serve on the network", "", open, onToggle = { onOpen(!open) },
+        stringResource(R.string.serve_on_the_network), "", open, onToggle = { onOpen(!open) },
         status = {
             val (text, colour) = when {
-                !share -> "Off" to MaterialTheme.colorScheme.onSurfaceVariant
-                first == null -> "On · not on a network" to warnColor()
-                port == null -> "On · starting" to MaterialTheme.colorScheme.onSurfaceVariant
-                else -> "On · ${LanAddress.address(first, port)}" to MaterialTheme.colorScheme.onSurfaceVariant
+                !share -> stringResource(R.string.off) to MaterialTheme.colorScheme.onSurfaceVariant
+                first == null -> stringResource(R.string.serve_on_no_network) to warnColor()
+                port == null -> stringResource(R.string.serve_on_starting) to MaterialTheme.colorScheme.onSurfaceVariant
+                else -> stringResource(R.string.fmt_serve_on_at, LanAddress.address(first, port)) to MaterialTheme.colorScheme.onSurfaceVariant
             }
             Text(text, fontSize = 12.sp, color = colour, maxLines = 1)
         },
     ) {
         SwitchRow(
-            "Serve on the network",
-            "Other devices on this network use this phone's engine as an OpenAI-compatible server. Changing this restarts the engine.",
+            stringResource(R.string.serve_on_the_network),
+            stringResource(R.string.serve_help),
             share,
         ) { on ->
             share = on
@@ -330,22 +330,22 @@ private fun ShareSection(open: Boolean, onOpen: (Boolean) -> Unit, port: Int?, c
             Engine.restart(context)
         }
         if (!share) return@FoldCard
-        Text("Address", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.address), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (lan.isEmpty()) {
             Text(
-                "Not on a Wi-Fi or Ethernet network: no other device can reach the engine until the phone joins one.",
+                stringResource(R.string.no_network_engine_unreachable),
                 fontSize = 12.sp, color = warnColor(),
             )
         }
-        if (port == null && lan.isNotEmpty()) Hint("The engine is starting; its address appears once it listens.")
+        if (port == null && lan.isNotEmpty()) Hint(stringResource(R.string.engine_starting_address_appears))
         if (port != null) lan.forEach { ip ->
             val address = LanAddress.address(ip, port)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(address, fontFamily = CodeFont, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                TextButton(shape = Corner, onClick = { clipboard.setText(AnnotatedString(address)) }) { Text("Copy") }
+                TextButton(shape = Corner, onClick = { clipboard.setText(AnnotatedString(address)) }) { Text(stringResource(R.string.copy)) }
             }
         }
-        Text("API key", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.api_key), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         // Masked: the screen may be seen or recorded, and the key is what lets a device in. On its
         // own full-width line, wrapping if it must: a key cut short is copied by hand short and
         // answered 401. Shown in blocks of four to read it off; the text is not selectable, and Copy
@@ -355,21 +355,21 @@ private fun ShareSection(open: Boolean, onOpen: (Boolean) -> Unit, port: Int?, c
             fontFamily = CodeFont, fontSize = 15.sp, modifier = Modifier.fillMaxWidth(),
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(shape = Corner, onClick = { showKey = !showKey }) { Text(if (showKey) "Hide" else "Show") }
-            TextButton(shape = Corner, onClick = { clipboard.setText(AnnotatedString(key)) }) { Text("Copy") }
-            TextButton(shape = Corner, onClick = { key = AppPrefs.regenerateApiKey(context); Engine.restart(context) }) { Text("New key") }
+            TextButton(shape = Corner, onClick = { showKey = !showKey }) { Text(if (showKey) stringResource(R.string.hide) else stringResource(R.string.show)) }
+            TextButton(shape = Corner, onClick = { clipboard.setText(AnnotatedString(key)) }) { Text(stringResource(R.string.copy)) }
+            TextButton(shape = Corner, onClick = { key = AppPrefs.regenerateApiKey(context); Engine.restart(context) }) { Text(stringResource(R.string.new_key)) }
         }
-        if (first != null && port != null) Hint("In a client: base URL ${LanAddress.url(first, port)}, and the key above.")
+        if (first != null && port != null) Hint(stringResource(R.string.fmt_client_base_url, LanAddress.url(first, port)))
         PortField(port)
         // Where the clients are switched on, what they need: said here whether or not the status
         // line's warning was dismissed.
         if (ctx?.short == true) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(ctx.text(), fontSize = 12.sp, color = warnColor(), modifier = Modifier.weight(1f))
-                TextButton(shape = Corner, onClick = { onRaise(ctx.key) }) { Text("Raise ${ctx.label}") }
+                TextButton(shape = Corner, onClick = { onRaise(ctx.key) }) { Text(stringResource(R.string.fmt_raise, ctx.label)) }
             }
         }
-        Text("Prompts and answers cross the network unencrypted: use it on a network you trust.", fontSize = 12.sp, color = warnColor())
+        Text(stringResource(R.string.prompts_answers_cross_network), fontSize = 12.sp, color = warnColor())
     }
 }
 
@@ -387,7 +387,7 @@ private fun PortField(listening: Int?) {
     fun commit() {
         val p = ListenPort.chosen(text)
         if (p == null) {
-            error = "a port from ${ListenPort.MIN} to ${ListenPort.MAX}, or empty for the default"
+            error = context.getString(R.string.fmt_port_out_of_range, ListenPort.MIN, ListenPort.MAX)
             return
         }
         error = null
@@ -398,14 +398,14 @@ private fun PortField(listening: Int?) {
     }
     val hint = error ?: when {
         listening == null -> null
-        chosen > 0 && listening != chosen -> "Port $chosen is in use, so the engine is on $listening."
-        else -> "The engine listens on port $listening. Changing it restarts the engine."
+        chosen > 0 && listening != chosen -> stringResource(R.string.fmt_port_in_use, chosen, listening)
+        else -> stringResource(R.string.fmt_engine_listens_port, listening)
     }
     OutlinedTextField(
         value = text,
         onValueChange = { text = it; error = null },
-        label = { Text("Port") },
-        placeholder = { Text("Default") },
+        label = { Text(stringResource(R.string.port)) },
+        placeholder = { Text(stringResource(R.string.default)) },
         isError = error != null,
         supportingText = hint?.let { { Text(it) } },
         singleLine = true,
@@ -428,15 +428,15 @@ private fun Updates(serverUp: Boolean) {
     var checking by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     BmoeCard(padding = 12.dp) {
-        Text("Updates", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
+        Text(stringResource(R.string.updates), fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
         val i = info
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
                 if (i == null) {
-                    Hint("Nothing checks in the background. Check when you want to.")
+                    Hint(stringResource(R.string.nothing_checks_background_check))
                 } else {
-                    Text("This is version ${i.current}", fontSize = 13.sp)
-                    Text(if (i.available) "Version ${i.latest} is available." else "It is the latest.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.fmt_this_is_version, i.current), fontSize = 13.sp)
+                    Text(if (i.available) stringResource(R.string.fmt_version_available, i.latest) else stringResource(R.string.it_is_the_latest), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             OutlinedButton(
@@ -446,11 +446,11 @@ private fun Updates(serverUp: Boolean) {
                     checking = true
                     error = ""
                     scope.launch {
-                        Engine.checkUpdate().onSuccess { info = it }.onFailure { error = it.message ?: "no answer" }
+                        Engine.checkUpdate().onSuccess { info = it }.onFailure { error = it.message ?: context.getString(R.string.no_answer) }
                         checking = false
                     }
                 },
-            ) { Text(if (checking) "Checking…" else "Check for updates") }
+            ) { Text(if (checking) stringResource(R.string.checking) else stringResource(R.string.check_updates)) }
         }
         val page = i?.releasePage
         if (i != null && i.available && page != null) {
@@ -458,11 +458,11 @@ private fun Updates(serverUp: Boolean) {
                 runCatching {
                     context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(page)))
                 }
-            }) { Text("Get version ${i.latest}") }
-            Hint("Download the APK from the release page and install it over this one: your models and settings stay.")
+            }) { Text(stringResource(R.string.fmt_get_version, i.latest)) }
+            Hint(stringResource(R.string.download_apk_from_release))
         }
-        if (error.isNotEmpty()) Text("The check did not work. Check the connection and try again: $error", fontSize = 12.sp, color = warnColor())
-        if (!serverUp) Hint("The engine checks for updates: start it first.")
+        if (error.isNotEmpty()) Text(stringResource(R.string.update_check_failed, error), fontSize = 12.sp, color = warnColor())
+        if (!serverUp) Hint(stringResource(R.string.engine_checks_updates_start))
     }
 }
 
@@ -473,8 +473,8 @@ private fun Appearance() {
     val context = LocalContext.current
     val theme by AppPrefs.theme(context).collectAsStateWithLifecycle()
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Theme", fontSize = 15.sp)
-        Hint("Follow the system, or always light or dark.")
+        Text(stringResource(R.string.theme), fontSize = 15.sp)
+        Hint(stringResource(R.string.follow_system_or_always))
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             AppPrefs.THEMES.forEachIndexed { i, (value, label) ->
                 SegmentedButton(
@@ -492,8 +492,8 @@ private fun Appearance() {
 private fun AppSettings(serverUp: Boolean) {
     val context = LocalContext.current
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedButton(shape = Corner, onClick = { Engine.stop(context) }, enabled = serverUp, modifier = Modifier.weight(1f)) { Text("Stop engine") }
-        OutlinedButton(shape = Corner, onClick = { Engine.start(context) }, enabled = !serverUp, modifier = Modifier.weight(1f)) { Text("Start engine") }
+        OutlinedButton(shape = Corner, onClick = { Engine.stop(context) }, enabled = serverUp, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.stop_engine)) }
+        OutlinedButton(shape = Corner, onClick = { Engine.start(context) }, enabled = !serverUp, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.start_engine)) }
     }
 }
 
@@ -533,7 +533,7 @@ private fun ParamRow(
         when {
             readOnly -> {
                 Text(spec.label, fontSize = 15.sp)
-                Text(paramValueText(value).substringAfterLast('/').ifEmpty { "none" }, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(paramValueText(value).substringAfterLast('/').ifEmpty { stringResource(R.string.none) }, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             spec.type == "bool" -> SwitchRow(spec.label, null, value == true) { onSet(it) }
             spec.type == "choice" -> {
@@ -553,7 +553,7 @@ private fun ParamRow(
         if (extra.isNotEmpty()) {
             if (more) extra.forEach { Hint(it) }
             Text(
-                if (more) "Less" else "More",
+                if (more) stringResource(R.string.less) else stringResource(R.string.more),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.clickable { more = !more }.padding(vertical = 2.dp),
@@ -561,17 +561,17 @@ private fun ParamRow(
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (!readOnly) Chip(source.chip, if (source == ValueSource.DEFAULT) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
-            if (showLevel && spec.level == "experimental") Chip("experimental", warnColor())
-            if (showLevel && spec.level == "debug") Chip("debug", warnColor())
-            if (spec.lossy) Chip("changes the reply", warnColor())
-            if (spec.scope == "request") Chip("per message", MaterialTheme.colorScheme.onSurfaceVariant)
-            if (spec.key in cfg.reloadKeys) Chip("needs reload", warnColor())
+            if (showLevel && spec.level == "experimental") Chip(stringResource(R.string.level_experimental), warnColor())
+            if (showLevel && spec.level == "debug") Chip(stringResource(R.string.level_debug), warnColor())
+            if (spec.lossy) Chip(stringResource(R.string.changes_reply), warnColor())
+            if (spec.scope == "request") Chip(stringResource(R.string.per_message), MaterialTheme.colorScheme.onSurfaceVariant)
+            if (spec.key in cfg.reloadKeys) Chip(stringResource(R.string.needs_reload), warnColor())
             Spacer(Modifier.weight(1f))
             if (!readOnly && mine) {
                 val label = when {
-                    planOffer -> "Use plan value" + (decision?.valueText?.ifEmpty { decision.value }?.let { ": $it" } ?: "")
-                    source == ValueSource.YOU && decision != null && decision.group.ifEmpty { "set" } == "set" -> "Let the plan set it"
-                    else -> "Reset"
+                    planOffer -> decision?.valueText?.ifEmpty { decision.value }?.let { stringResource(R.string.fmt_use_plan_value, it) } ?: stringResource(R.string.use_plan_value)
+                    source == ValueSource.YOU && decision != null && decision.group.ifEmpty { "set" } == "set" -> stringResource(R.string.let_the_plan_set_it)
+                    else -> stringResource(R.string.reset)
                 }
                 TextButton(shape = Corner, onClick = onReset, contentPadding = PaddingValues(horizontal = 8.dp)) { Text(label, fontSize = 12.sp) }
             }
@@ -587,27 +587,28 @@ private fun ParamRow(
  */
 @Composable
 private fun NumberOrTextField(spec: ParamSpec, value: Any?, focus: FocusRequester, onSet: (Any?) -> Unit) {
+    val context = LocalContext.current
     var text by remember(spec.key, value) { mutableStateOf(paramValueText(value)) }
     var error by remember(spec.key) { mutableStateOf<String?>(null) }
     fun commit() {
         if (text == paramValueText(value)) return
         val v = paramValueFromText(spec, text)
         if (v == null) {
-            error = "not a ${spec.type}" + if (spec.acceptsAuto) " (or auto)" else ""
+            error = context.getString(if (spec.acceptsAuto) R.string.fmt_not_a_type_auto else R.string.fmt_not_a_type, spec.type)
             return
         }
         val n = (v as? Number)?.toDouble()
         if (n != null && ((spec.min != null && n < spec.min) || (spec.max != null && n > spec.max))) {
             // The limits appear only here, when a value is refused; the field otherwise shows what is usual.
-            error = if (spec.max != null) "between ${paramValueText(spec.min)} and ${paramValueText(spec.max)}"
-            else "at least ${paramValueText(spec.min)}"
+            error = if (spec.max != null) context.getString(R.string.fmt_between_values, paramValueText(spec.min), paramValueText(spec.max))
+            else context.getString(R.string.fmt_at_least_value, paramValueText(spec.min))
             return
         }
         error = null
         onSet(v)
     }
     // Below the field: the problem, else what the value means (= off) and what is usual.
-    val hint = error ?: listOfNotNull(spec.specialLabel(value)?.let { "= $it" }, spec.typicalText()).joinToString(" · ").ifEmpty { null }
+    val hint = error ?: listOfNotNull(spec.specialLabel(value)?.let { stringResource(R.string.fmt_equals_value, it) }, spec.typicalText()).joinToString(" · ").ifEmpty { null }
     OutlinedTextField(
         value = text,
         onValueChange = { text = it; error = null },
@@ -618,7 +619,7 @@ private fun NumberOrTextField(spec: ParamSpec, value: Any?, focus: FocusRequeste
         // Compose keeps the focus when the person taps beside the field or leaves the screen, so
         // Done and the focus alone could lose a typed value: the check saves it in one tap.
         trailingIcon = if (text != paramValueText(value)) {
-            { IconButton(onClick = { commit() }) { Icon(Icons.Filled.Check, contentDescription = "Save") } }
+            { IconButton(onClick = { commit() }) { Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.save)) } }
         } else null,
         singleLine = spec.type != "text",
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),

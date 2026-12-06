@@ -43,6 +43,9 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import io.bigmoeonedge.app.engine.planModelName
 import java.util.Locale
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import io.bigmoeonedge.app.R
 
 /**
  * The plan: what the hardware planner measured on this phone and what it decided for the chosen
@@ -79,6 +82,9 @@ fun PlanScreen(modifier: Modifier = Modifier, onOpenSetting: (key: String) -> Un
     val chosen = engine.info?.model != null || loadTargetChosen(engine.params, cfg)
     val canMeasure = planner && chosen && !busy && engine.serverUp
     val modelName = planModelName(plan, engine.params, cfg, engine.info?.model?.path)
+    // Strings a lambda or a coroutine cannot reach: read here, in composition.
+    val errCouldNotApply = stringResource(R.string.err_could_not_apply)
+    val copiedDiagnostic = stringResource(R.string.plan_copied_diagnostic)
     // One banner for whatever went wrong: the request, or a plan the server could not make.
     val shownError = engine.planError.ifEmpty { plan?.takeIf { it.available }?.error.orEmpty() }
 
@@ -86,7 +92,7 @@ fun PlanScreen(modifier: Modifier = Modifier, onOpenSetting: (key: String) -> Un
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("Plan") },
+                title = { Text(stringResource(R.string.plan)) },
                 navigationIcon = { Box(Modifier.padding(start = 16.dp)) { BrandMark(wordmark = false) } },
                 colors = shellTopBarColors(),
             )
@@ -97,21 +103,21 @@ fun PlanScreen(modifier: Modifier = Modifier, onOpenSetting: (key: String) -> Un
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (!planner) Text("This build does not include the hardware planner.", color = MaterialTheme.colorScheme.error)
+            if (!planner) Text(stringResource(R.string.build_does_not_include), color = MaterialTheme.colorScheme.error)
             // Which model the plan is for, said first: a plan is for one model, and Measure is about it.
             if (modelName.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         buildAnnotatedString {
-                            append("For ")
+                            append(stringResource(R.string.for_prefix))
                             withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(modelName) }
                         },
                         fontSize = 14.sp, modifier = Modifier.weight(1f),
                     )
-                    TextButton(shape = Corner, onClick = onOpenModels) { Text("Change") }
+                    TextButton(shape = Corner, onClick = onOpenModels) { Text(stringResource(R.string.change)) }
                 }
             } else if (!chosen && engine.params != null) {
-                Text("Choose a model from Models: a plan is for one model on this phone.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.choose_model_from_models), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             // A failed plan can be retried where it says so: measuring is the person's tap, never automatic.
             if (shownError.isNotEmpty()) RetryLine(shownError, canMeasure) { measure() }
@@ -121,8 +127,10 @@ fun PlanScreen(modifier: Modifier = Modifier, onOpenSetting: (key: String) -> Un
             val loading = engine.loading
             if (loading) {
                 Text(
-                    "Loading the model; the plan of this load shows once the session opens." +
-                        if (plan?.available == true) " Below: the previous plan." else "",
+                    stringResource(
+                        if (plan?.available == true) R.string.fmt_loading_plan_after_open_prev
+                        else R.string.fmt_loading_plan_after_open
+                    ),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -137,11 +145,11 @@ fun PlanScreen(modifier: Modifier = Modifier, onOpenSetting: (key: String) -> Un
                 !p.available -> Text(p.error, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
                 p.error.isNotEmpty() -> {} // in the banner above
                 p.none -> Tile {
-                    Text("Not measured yet.", fontSize = 22.sp, lineHeight = 26.sp)
+                    Text(stringResource(R.string.not_measured_yet), fontSize = 22.sp, lineHeight = 26.sp)
                     Text(
-                        if (modelName.isNotEmpty()) "Measure this phone for $modelName." else "Measure this phone to see what the plan does with the chosen model.",
+                        if (modelName.isNotEmpty()) stringResource(R.string.fmt_measure_for_model, modelName) else stringResource(R.string.measure_this_phone),
                         fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    PrimaryAction(if (busy) "Measuring..." else "Measure", enabled = canMeasure) { measure() }
+                    PrimaryAction(if (busy) stringResource(R.string.measuring) else stringResource(R.string.measure), enabled = canMeasure) { measure() }
                 }
                 else -> PlanBody(
                     p,
@@ -151,7 +159,7 @@ fun PlanScreen(modifier: Modifier = Modifier, onOpenSetting: (key: String) -> Un
                         applied = null
                         scope.launch {
                             Engine.applyPlan().onSuccess { c -> applied = appliedChanges(before, c.values, engine.params.orEmpty()) }
-                                .onFailure { snackbar.showSnackbar(it.message ?: "could not apply") }
+                                .onFailure { snackbar.showSnackbar(it.message ?: errCouldNotApply) }
                         }
                     },
                     applied = applied,
@@ -161,15 +169,15 @@ fun PlanScreen(modifier: Modifier = Modifier, onOpenSetting: (key: String) -> Un
                     onMeasure = { measure() },
                     reloadNeeded = engine.ready && cfg?.reloadRequired == true,
                     onOpenSetting = onOpenSetting,
-                    onCopied = { scope.launch { snackbar.showSnackbar("Copied: the command and the planner's account") } },
+                    onCopied = { scope.launch { snackbar.showSnackbar(copiedDiagnostic) } },
                 )
             }
             // With nothing loaded and no plan to show, the decisions the configuration carries from the
             // last applied plan, grouped the same way: the screen is never empty once a plan was made.
             val carried = cfg?.plan.orEmpty()
             if (engine.info?.model == null && carried.isNotEmpty() && (p == null || p.none || p.error.isNotEmpty() || !p.available)) {
-                Text("Decisions from the last applied plan", style = MaterialTheme.typography.titleMedium)
-                Hint("What the settings carry now; Measure shows the plan in full.")
+                Text(stringResource(R.string.decisions_from_last_applied), style = MaterialTheme.typography.titleMedium)
+                Hint(stringResource(R.string.what_settings_carry_now))
                 Decisions(carried, onOpenSetting)
             }
             Spacer(Modifier.height(24.dp))
@@ -187,7 +195,7 @@ private fun PrimaryAction(text: String, enabled: Boolean, onClick: () -> Unit) {
 @Composable
 private fun AutoPlanSwitch(checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Plan before every load", fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.plan_before_every_load), fontSize = 14.sp, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
 }
@@ -197,7 +205,7 @@ private fun AutoPlanSwitch(checked: Boolean, enabled: Boolean, onChange: (Boolea
 private fun RetryLine(error: String, canMeasure: Boolean, onMeasure: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(error, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        OutlinedButton(shape = Corner, onClick = onMeasure, enabled = canMeasure) { Text("Measure again") }
+        OutlinedButton(shape = Corner, onClick = onMeasure, enabled = canMeasure) { Text(stringResource(R.string.measure_again)) }
     }
 }
 
@@ -219,11 +227,11 @@ private fun PlanBody(
     val f = planFigures(p)
     Tile {
         when {
-            loading -> StatusBadge("From before this load", MaterialTheme.colorScheme.onSurfaceVariant)
-            p.fromLastLoad -> StatusBadge("The loaded model runs this plan", okColor())
-            p.cached -> StatusBadge("The last plan measured", MaterialTheme.colorScheme.onSurfaceVariant)
+            loading -> StatusBadge(stringResource(R.string.badge_from_before_this_load), MaterialTheme.colorScheme.onSurfaceVariant)
+            p.fromLastLoad -> StatusBadge(stringResource(R.string.badge_loaded_model_runs_plan), okColor())
+            p.cached -> StatusBadge(stringResource(R.string.badge_last_plan_measured), MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(p.sentence.ifEmpty { "Regime: ${p.regime}" }, fontSize = 22.sp, lineHeight = 26.sp)
+        Text(p.sentence.ifEmpty { stringResource(R.string.fmt_regime, p.regime) }, fontSize = 22.sp, lineHeight = 26.sp)
         if (p.machine.isNotEmpty()) Text(p.machine, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (p.lanes.isNotEmpty()) {
             Text(
@@ -243,20 +251,26 @@ private fun PlanBody(
             }
         }
         if (p.notApplicable.isNotEmpty()) {
-            Text("Decided, but not a setting this app can hold: ${p.notApplicable.joinToString("; ")}", fontSize = 12.sp, color = MaterialTheme.colorScheme.tertiary)
+            Text(stringResource(R.string.fmt_not_applicable, p.notApplicable.joinToString("; ")), fontSize = 12.sp, color = MaterialTheme.colorScheme.tertiary)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(shape = Corner, colors = primaryButtonColors(), onClick = onApply, enabled = canApply, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Apply plan") }
+            Button(shape = Corner, colors = primaryButtonColors(), onClick = onApply, enabled = canApply, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(stringResource(R.string.apply_plan)) }
             OutlinedButton(shape = Corner, onClick = onMeasure, enabled = canMeasure, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                Text(if (measuring) "Measuring..." else "Measure again")
+                Text(if (measuring) stringResource(R.string.measuring) else stringResource(R.string.measure_again))
             }
         }
-        Text("Values you set yourself are never changed.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.values_set_yourself_are), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         applied?.let { changes ->
             if (changes.isEmpty()) {
-                Text("Plan applied: every setting already had the plan's value.", fontSize = 13.sp, color = okColor())
+                Text(stringResource(R.string.plan_applied_every_setting), fontSize = 13.sp, color = okColor())
             } else {
-                Text("Plan applied. ${if (changes.size == 1) "One setting changed" else "${changes.size} settings changed"}:", fontSize = 13.sp, color = okColor())
+                Text(
+                    stringResource(
+                        R.string.fmt_plan_applied,
+                        pluralStringResource(R.plurals.settings_changed, changes.size, changes.size)
+                    ),
+                    fontSize = 13.sp, color = okColor()
+                )
                 changes.forEach { c ->
                     Row(Modifier.fillMaxWidth().clickable { onOpenSetting(c.key) }.padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(c.label, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
@@ -264,24 +278,24 @@ private fun PlanBody(
                     }
                 }
             }
-            if (reloadNeeded) Text("Some applied values need a model reload: Settings has the Reload.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (reloadNeeded) Text(stringResource(R.string.some_applied_values_need), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 
     if (p.pools.isNotEmpty()) {
-        Section("Memory") { p.pools.forEach { MemoryPool(it) } }
+        Section(stringResource(R.string.memory)) { p.pools.forEach { MemoryPool(it) } }
     }
     if (p.devices.isNotEmpty()) {
-        Section("Devices") {
+        Section(stringResource(R.string.devices)) {
             val scale = p.devices.maxOf { it.promptRatio }.coerceAtLeast(1.0)
             p.devices.forEach { DeviceRow(it, scale) }
             if (p.devicesNoneText.isNotEmpty()) Text(p.devicesNoneText, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    Text("Decisions", style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.decisions), style = MaterialTheme.typography.titleMedium)
     Decisions(p.decisions, onOpenSetting)
 
-    if (p.args.isNotEmpty()) Folded("Command") {
+    if (p.args.isNotEmpty()) Folded(stringResource(R.string.command)) {
         SelectionContainer { Text("bmoe-cli " + p.args.joinToString(" "), fontFamily = CodeFont, fontSize = 11.sp) }
     }
     // The planner's whole account is not shown (every line of it has a worded twin above); it goes on
@@ -290,9 +304,9 @@ private fun PlanBody(
     val uri = LocalUriHandler.current
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(shape = Corner, onClick = { clipboard.setText(AnnotatedString(diagnosticText(p.args, p.explain))); onCopied() }, modifier = Modifier.weight(1f)) {
-            Text("Copy diagnostic")
+            Text(stringResource(R.string.copy_diagnostic))
         }
-        TextButton(shape = Corner, onClick = { runCatching { uri.openUri(PLANNING_DOC) } }, modifier = Modifier.weight(1f)) { Text("How the planner decides") }
+        TextButton(shape = Corner, onClick = { runCatching { uri.openUri(PLANNING_DOC) } }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.how_planner_decides)) }
     }
 }
 
@@ -301,24 +315,26 @@ private const val PLANNING_DOC = "https://github.com/Helldez/BigMoeOnEdge/blob/m
 @Composable
 private fun SpeedWell(f: PlanFigures, fromLastLoad: Boolean, modifier: Modifier) {
     Well(modifier) {
-        Text("Tokens", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.tokens), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         when {
             f.measuredTokS != null -> {
-                Figure(rateText(f.measuredTokS), "tok/s measured")
+                Figure(rateText(f.measuredTokS), stringResource(R.string.tok_s_measured))
                 if (f.speedCheck != null) {
                     Text(
                         "${f.speedCheck.badge} ${f.speedCheck.against}",
                         fontSize = 12.sp, color = if (f.speedCheck.ok) okColor() else warnColor(),
                     )
                 } else if (f.predictedTokS != null) {
-                    Text("${rateText(f.predictedTokS)} tok/s expected under this plan", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.fmt_expected_under_plan, rateText(f.predictedTokS)), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             f.predictedTokS != null -> {
-                Figure(rateText(f.predictedTokS), "tok/s expected")
-                Text(if (fromLastLoad) "Measured after the first answer" else "Measured after a load", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Figure(rateText(f.predictedTokS), stringResource(R.string.tok_s_expected))
+                Text(
+                    stringResource(if (fromLastLoad) R.string.measured_after_first_answer else R.string.measured_after_load),
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            else -> Text("No prediction", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else -> Text(stringResource(R.string.no_prediction), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -332,10 +348,10 @@ private fun MemoryWell(f: PlanFigures, modifier: Modifier) {
     }
     val held = f.heldBytes ?: 0
     Well(modifier) {
-        Text("Memory", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Figure(bytesLabel(held), "held")
+        Text(stringResource(R.string.memory), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Figure(bytesLabel(held), stringResource(R.string.held))
         Meter((held.toDouble() / cap).toFloat(), MaterialTheme.colorScheme.primary)
-        Text("Of the ${bytesLabel(cap)} it may hold", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.fmt_of_capacity, bytesLabel(cap)), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -348,11 +364,11 @@ private fun HitsWell(f: PlanFigures, modifier: Modifier) {
         return
     }
     Well(modifier) {
-        Text("Cache hits", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Figure(String.format(Locale.US, "%.0f%%", measured ?: credited), if (measured != null) "measured" else "credited")
+        Text(stringResource(R.string.cache_hits), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Figure(String.format(Locale.US, "%.0f%%", measured ?: credited), stringResource(if (measured != null) R.string.measured else R.string.credited))
         Meter(((measured ?: credited ?: 0.0) / 100).toFloat(), MaterialTheme.colorScheme.primary, mark = if (measured != null) credited?.let { (it / 100).toFloat() } else null)
         if (measured != null && credited != null) {
-            Text(String.format(Locale.US, "The mark is the %.0f%% credited", credited), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.fmt_mark_is_credited, credited), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -369,8 +385,8 @@ private fun MemoryPool(pool: PlanPool) {
     val colours = tokens.series
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(pool.label + if (pool.estimated) " (an even share of the devices' sum)" else "", fontSize = 14.sp)
-            if (pool.capBytes > 0) Text("of " + bytesLabel(pool.capBytes), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(pool.label + if (pool.estimated) stringResource(R.string.fmt_pool_even_share) else "", fontSize = 14.sp)
+            if (pool.capBytes > 0) Text(stringResource(R.string.fmt_of_bytes, bytesLabel(pool.capBytes)), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Row(Modifier.fillMaxWidth().height(24.dp).clip(Corner).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
             held.forEachIndexed { i, r ->
@@ -383,19 +399,19 @@ private fun MemoryPool(pool: PlanPool) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.size(12.dp).clip(MaterialTheme.shapes.extraSmall).background(colours[i % colours.size]))
                 Text(r.label, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                if (r.locked) StatusBadge("locked", MaterialTheme.colorScheme.onSurfaceVariant)
+                if (r.locked) StatusBadge(stringResource(R.string.locked), MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(bytesLabel(r.bytes), fontSize = 14.sp)
             }
         }
         if (free > 0) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.size(12.dp).border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.extraSmall))
-                Text("Free", fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.free), fontSize = 14.sp, modifier = Modifier.weight(1f))
                 Text(bytesLabel(free), fontSize = 14.sp)
             }
         }
         pool.rows.filter { it.inTurn }.forEach {
-            Text("${it.label}: ${bytesLabel(it.bytes)} borrowed from the expert cache while a prompt runs, given back after.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.fmt_borrowed_from_cache, it.label, bytesLabel(it.bytes)), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -422,12 +438,12 @@ private fun DeviceRow(d: PlanDevice, scale: Double) {
 @Composable
 private fun Decisions(all: List<PlanDecision>, onOpenSetting: (String) -> Unit) {
     val by = all.groupBy { it.group.ifEmpty { "set" } }
-    by["set"]?.let { rows -> Tile { Text("Set by the plan · ${rows.size}", fontSize = 16.sp); rows.forEach { DecisionRow(it, onOpenSetting) } } }
+    by["set"]?.let { rows -> Tile { Text(pluralStringResource(R.plurals.set_by_plan, rows.size, rows.size), fontSize = 16.sp); rows.forEach { DecisionRow(it, onOpenSetting) } } }
     by["kept"]?.let { rows ->
-        Folded("Left as is · ${rows.size}", "Settings the plan looked at and left as they were.") { rows.forEach { DecisionRow(it, onOpenSetting) } }
+        Folded(stringResource(R.string.fmt_group_count, stringResource(R.string.left_as_is), rows.size), stringResource(R.string.left_as_is_hint)) { rows.forEach { DecisionRow(it, onOpenSetting) } }
     }
     by["notes"]?.let { rows ->
-        Folded("Notes · ${rows.size}", "What the plan measured and weighed. None of these is a setting.") { rows.forEach { DecisionRow(it, onOpenSetting) } }
+        Folded(stringResource(R.string.fmt_group_count, stringResource(R.string.notes), rows.size), stringResource(R.string.notes_hint)) { rows.forEach { DecisionRow(it, onOpenSetting) } }
     }
 }
 
@@ -448,11 +464,11 @@ private fun DecisionRow(d: PlanDecision, onOpenSetting: (String) -> Unit) {
             Column(Modifier.padding(start = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(d.brief.ifEmpty { d.reason }, fontSize = 13.sp)
                 if (d.brief.isNotEmpty() && d.brief != d.reason) {
-                    Text(if (why) "Why  v" else "Why  >", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable { why = !why })
+                    Text(stringResource(if (why) R.string.why_collapse else R.string.why), fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable { why = !why })
                     if (why) Text(d.reason, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (d.label.isNotEmpty() && d.group != "notes") {
-                    Text("${d.label} in Settings", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable { onOpenSetting(d.knob) })
+                    Text(stringResource(R.string.fmt_setting_in_settings, d.label), fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable { onOpenSetting(d.knob) })
                 }
             }
         }
@@ -471,13 +487,13 @@ fun PlanProgressCard(p: PlanProgress?) {
         last = p.label
     }
     Tile {
-        Text("Measuring this phone", fontSize = 18.sp)
+        Text(stringResource(R.string.measuring_phone), fontSize = 18.sp)
         Meter(if (p != null && p.count > 0) p.index.toFloat() / p.count else 0f, MaterialTheme.colorScheme.primary)
-        done.forEach { StepLine("done", okColor(), it) }
+        done.forEach { StepLine(stringResource(R.string.step_done), okColor(), it) }
         if (p != null) {
-            StepLine("running", MaterialTheme.colorScheme.primary, p.label)
+            StepLine(stringResource(R.string.step_running), MaterialTheme.colorScheme.primary, p.label)
             val left = p.count - p.index - 1
-            if (left > 0) StepLine("next", MaterialTheme.colorScheme.onSurfaceVariant, "$left more")
+            if (left > 0) StepLine(stringResource(R.string.step_next), MaterialTheme.colorScheme.onSurfaceVariant, stringResource(R.string.fmt_more, left))
         }
     }
 }

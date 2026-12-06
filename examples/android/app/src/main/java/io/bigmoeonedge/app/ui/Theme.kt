@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import io.bigmoeonedge.app.R
+import androidx.compose.ui.res.stringResource
 
 /**
  * The design tokens ("Letterhead", the web UI's `ui/src/app.css`), the one place this app keeps
@@ -315,10 +316,10 @@ fun shellActionColors(): ButtonColors = ButtonDefaults.textButtonColors(contentC
 @Composable
 fun BrandMark(wordmark: Boolean = true, colour: Color = tokens.onShell) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(R.drawable.ic_logo), contentDescription = "BigMoeOnEdge", tint = Color.Unspecified, modifier = Modifier.size(24.dp))
+        Icon(painterResource(R.drawable.ic_logo), contentDescription = stringResource(R.string.app_name), tint = Color.Unspecified, modifier = Modifier.size(24.dp))
         if (wordmark) {
             Spacer(Modifier.width(8.dp))
-            Text("BigMoeOnEdge", fontFamily = UiFont, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = colour)
+            Text(stringResource(R.string.app_name), fontFamily = UiFont, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = colour)
         }
     }
 }

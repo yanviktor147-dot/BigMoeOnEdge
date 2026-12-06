@@ -1,5 +1,6 @@
 package io.bigmoeonedge.app
 
+import io.bigmoeonedge.app.chat.Text
 import io.bigmoeonedge.app.data.ConfigGlossary
 import io.bigmoeonedge.app.data.Csv
 import io.bigmoeonedge.app.data.Telemetry
@@ -16,7 +17,10 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.nio.file.Files
+import java.util.Locale
+import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * What the app reads from the server instead of deciding for itself: the flash term and the
@@ -91,6 +95,74 @@ class ServerFactsTest {
         assertEquals(setOf("m-00001-of-00002.gguf", "m-00002-of-00002.gguf", "d.gguf"), list.fileNames)
     }
 
+    /** `res/` of the module, wherever Gradle ran us from. */
+    private fun resDir(): File {
+        var dir: File? = File("").absoluteFile
+        while (dir != null) {
+            for (res in listOf("src/main/res", "res", "app/src/main/res", "app/res")) {
+                if (File(dir, res + "/values/strings.xml").isFile) return File(dir, res)
+            }
+            dir = dir.parentFile
+        }
+        error("res/values/strings.xml not found from " + File("").absolutePath)
+    }
+
+    /** The strings of one language, keyed by name, as this app ships them. */
+    private fun strings(locale: String): Map<String, String> {
+        val file = File(resDir(), "$locale/strings.xml")
+        assertTrue("missing $file", file.isFile)
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
+        val nodes = doc.getElementsByTagName("string")
+        return (0 until nodes.length).associate { i ->
+            val el = nodes.item(i)
+            el.attributes.getNamedItem("name").nodeValue to unescape(el.textContent)
+        }
+    }
+
+    /** A string resource's backslash escapes, as aapt reads them. */
+    private fun unescape(raw: String): String {
+        val out = StringBuilder()
+        var i = 0
+        while (i < raw.length) {
+            val c = raw[i]
+            if (c != '\\' || i + 1 >= raw.length) {
+                out.append(c)
+                i++
+                continue
+            }
+            when (val n = raw[i + 1]) {
+                'n' -> { out.append('\n'); i += 2 }
+                't' -> { out.append('\t'); i += 2 }
+                'u' -> { out.append(raw.substring(i + 2, i + 6).toInt(16).toChar()); i += 6 }
+                'x' -> { val hex = raw.substring(i + 2, i + 4); out.append(hex.toInt(16).toChar()); i += 4 }
+                else -> { out.append(n); i += 2 }
+            }
+        }
+        return out.toString()
+    }
+
+    /** The resource id of every `R.string` name, so a key can be found in the file. */
+    private fun idsByName(): Map<Int, String> {
+        val nested = Class.forName("io.bigmoeonedge.app.R\$string")
+        return nested.declaredFields.filter { it.type == Int::class.javaPrimitiveType }.associate {
+            it.getInt(null) to it.name
+        }
+    }
+
+    /** One language of the app: what `Context.getString` returns. */
+    private inner class Res(override val locale: Locale) : Text {
+        private val words = strings(if (locale == Locale.ENGLISH) "values" else "values-ru")
+        private val names = idsByName()
+        override fun get(id: Int, vararg args: Any): String {
+            val name = names[id] ?: error("no R.string for id $id")
+            val pattern = words[name] ?: error("no <string name=\"$name\">")
+            return if (args.isEmpty()) pattern else String.format(locale, pattern, *args)
+        }
+    }
+
+    private val en = Res(Locale.ENGLISH)
+    private val ru = Res(Locale.forLanguageTag("ru"))
+
     private val table = ParamSpec.parse(
         JSONArray(
             """[
@@ -109,17 +181,22 @@ class ServerFactsTest {
             "engine" to "0.30.0", "model" to "q.gguf", "streaming" to "1",
             "spec" to "off", "overlap" to "1", "cache_mb" to "2048", "drop_cold_frac" to "0.25", "newer_knob" to "7",
         )
-        val rows = g.rows(info)
+        val rows = g.rows(info, en)
         assertEquals(listOf("engine", "model", "streaming", "cache_mb", "overlap", "drop_cold_frac", "spec", "newer_knob"), rows.map { it.first })
         assertEquals(Triple("overlap", "Overlap", "on"), rows[4])
         assertEquals(Triple("cache_mb", "Expert cache", "2048 MiB"), rows[3])
         // A key the table does not know is still shown, under its own name.
         assertEquals(Triple("newer_knob", "newer_knob", "7"), rows.last())
         // The identity names what changes the reply and is off its default, and nothing else.
-        assertEquals("q.gguf · streamed · Drop cold experts 0.25", Csv(emptyList(), emptyList(), emptyList(), info).label(g))
+        val run = Csv(emptyList(), emptyList(), emptyList(), info)
+        assertEquals("q.gguf · streamed · Drop cold experts 0.25", run.label(g, en))
         // A file recorded before the app wrote its own preamble names the same fact moe_stream.
         val older = linkedMapOf("model" to "q.gguf", "moe_stream" to "0")
-        assertEquals("q.gguf · mmap baseline", Csv(emptyList(), emptyList(), emptyList(), older).label(g))
+        assertEquals("q.gguf · mmap baseline", Csv(emptyList(), emptyList(), emptyList(), older).label(g, en))
+        // In Russian the app's words are translated and the server's labels are not.
+        assertEquals(Triple("overlap", "Overlap", "вкл"), g.rows(info, ru)[4])
+        assertEquals("q.gguf · стриминг · Drop cold experts 0.25", run.label(g, ru))
+        assertEquals("q.gguf · mmap-база", Csv(emptyList(), emptyList(), emptyList(), older).label(g, ru))
     }
 
     @Test
@@ -135,7 +212,8 @@ class ServerFactsTest {
                 "# bmoe_metrics v=app engine=1 model=Qwen3.gguf\nstep,wall_ms,turn\n1,10,1\n" +
                     "# summary turn=1 tokens=1 tok/s=1.45\n# summary turn=2 tok/s=0.75 tokens=1\n",
             )
-            assertEquals("Q · 1.45→0.75 t/s", runTitle(csv))
+            assertEquals("Q · 1.45→0.75 t/s", runTitle(csv, en))
+            assertEquals("Q · 1.45→0.75 ток/с", runTitle(csv, ru))
         } finally {
             csv.delete()
         }

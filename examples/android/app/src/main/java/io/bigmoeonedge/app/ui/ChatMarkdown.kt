@@ -26,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.res.stringResource
+import io.bigmoeonedge.app.R
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -138,7 +140,7 @@ private fun CodeBlock(code: String, language: String?, style: TextStyle) {
             TextButton(
                 onClick = { clipboard.setText(AnnotatedString(code)); copied = true },
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-            ) { Text(if (copied) "Copied" else "Copy", style = MaterialTheme.typography.labelMedium) }
+            ) { Text(if (copied) stringResource(R.string.copied) else stringResource(R.string.copy), style = MaterialTheme.typography.labelMedium) }
         }
         HorizontalDivider(color = t.line)
         Text(code, style = style, softWrap = false, modifier = Modifier.horizontalScroll(rememberScrollState()).padding(12.dp))
