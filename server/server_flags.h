@@ -14,6 +14,10 @@ inline constexpr const char * log_file = "--log-file";
 inline constexpr const char * autoload = "--autoload";
 inline constexpr const char * open = "--open";
 inline constexpr const char * parent_pid = "--parent-pid";
+// "full" or "scoped": whether this process may reach the whole of shared storage. Only the Android
+// app passes it, from Environment.isExternalStorageManager(); absent means "full", so a desktop run
+// and every caller that predates the flag keep their behaviour.
+inline constexpr const char * storage_scope = "--storage-scope";
 
 // The server's own flags whose value is a path. The installer makes each absolute, since the service
 // starts from the executable's folder, not the shell the install was typed in; the engine's own

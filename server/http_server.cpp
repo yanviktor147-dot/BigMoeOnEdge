@@ -11,6 +11,7 @@
 #include "agent.h"
 #include "agent_routes.h"
 #include "agent_store.h"
+#include "agent_tools.h"
 #include "client_watch.h"
 #include "cpu_thermal.h"
 #include "anthropic_messages.h"
@@ -177,6 +178,7 @@ struct Options {
     std::string hf_endpoint = kDefaultHfEndpoint; // where repositories are listed and fetched from
     std::string feed_url = kFeedUrl;              // the release feed, read only when a person asks
     long parent_pid = 0;                          // --parent-pid: stop when that process is gone
+    std::string storage_scope = "full";           // --storage-scope full|scoped: what this process may see of shared storage
     std::string probe_device;                     // internal: this process IS such a child; probe this device and exit
     std::map<std::string, std::string> launch;    // engine parameters given on the command line
 };
@@ -241,6 +243,9 @@ void print_usage(const char * argv0) {
                 "  --feed-url URL       the signed release feed backend packs and updates are read from\n"
                 "                       (https; default: this project's latest release)\n"
                 "  --parent-pid PID     stop when process PID ends (the app that started this server)\n"
+                "  --storage-scope S    full or scoped: whether this process may read all files. Scoped says\n"
+                "                       so in every listing, since the system then hides what it did not\n"
+                "                       create (default full; the Android app passes what the OS told it)\n"
                 "  --autoload           load the model the settings name at start, and again when a request\n"
                 "                       finds none loaded (the request waits for it): what a service runs with\n"
                 "  --log-file PATH      write the console's output to PATH instead, appended, moved aside at\n"
@@ -346,6 +351,12 @@ int parse_args(int argc, char ** argv, Options & o) {
                 return 2;
             }
             o.parent_pid = (long) pid;
+        } else if (a == flag::storage_scope) {
+            o.storage_scope = next();
+            if (o.storage_scope != "full" && o.storage_scope != "scoped") {
+                std::fprintf(stderr, "bmoe-server: --storage-scope takes full or scoped\n");
+                return 2;
+            }
         } else if (a == "--feed-url") {
             o.feed_url = next();
             if (o.feed_url.compare(0, 8, "https://") != 0) {
@@ -2129,6 +2140,11 @@ int run(int argc, char ** argv, const Embedding & embedding) {
     }
 
     app.agent_store = std::make_unique<agent::AgentStore>(data_dir);
+    // What the tools may see, said once at start. The app is the only caller that can ask the OS;
+    // every other caller leaves it unset, which reads as "full" and keeps the old behaviour.
+    agent::set_storage_scope(o.storage_scope != "scoped");
+    if (o.storage_scope == "scoped")
+        std::fprintf(stderr, "storage access is scoped: folder listings hide files this app did not create\n");
     for (const std::string & w : app.agent_store->load())
         std::fprintf(stderr, "warning: %s\n", w.c_str());
     {

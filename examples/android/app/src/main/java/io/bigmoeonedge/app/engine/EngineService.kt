@@ -80,6 +80,14 @@ class ServerProcess(private val ctx: Context) {
             // so nothing is offered that has nowhere to work.
         )
         if (port > 0) argv += listOf("--port", port.toString())
+        // What the tools may see. Below R the question does not arise: reading shared storage is a
+        // permission granted at install, and every folder listing is complete. From R the person
+        // grants "All files access" in Settings, and until they do the system hides from a listing
+        // every file this app did not create - so the engine is told, and says so when a search
+        // finds nothing, instead of the model reporting an empty folder (agent_tools.h).
+        val allFiles = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R ||
+            android.os.Environment.isExternalStorageManager()
+        argv += listOf("--storage-scope", if (allFiles) "full" else "scoped")
         // The other places a model can sit: the server lists what they hold and loads it in place.
         for (d in ModelManager.scanDirs(ctx)) argv += listOf("--scan-dir", d.absolutePath)
 

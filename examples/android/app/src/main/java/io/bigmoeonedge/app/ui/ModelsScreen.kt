@@ -562,3 +562,20 @@ fun requestSharedStorageAccess(context: android.content.Context) {
         }
     }
 }
+
+/**
+ * Whether a folder outside the app's own storage cannot be listed without all-files access: from
+ * Android 11 the system hides, from such a folder's listing, every file this app did not create,
+ * while the folder itself stays readable — so a model that searched it reports an empty folder
+ * (agent_tools.h). Asked of the path itself, since that is what the person typed.
+ */
+fun outsideAppStorageNeedsAllFiles(context: android.content.Context, path: String): Boolean {
+    if (!io.bigmoeonedge.app.BuildConfig.SHARED_STORAGE) return false
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return false
+    if (android.os.Environment.isExternalStorageManager()) return false
+    val shared = android.os.Environment.getExternalStorageDirectory()?.absolutePath ?: return false
+    val asked = path.trim()
+    if (!asked.startsWith(shared)) return false
+    val own = context.getExternalFilesDir(null)?.absolutePath ?: return true
+    return !asked.startsWith(own)
+}

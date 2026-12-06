@@ -514,6 +514,15 @@ private fun Composer() {
     val focus = LocalFocusManager.current
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+    // Asking for all-files access leaves the app for Settings, so the answer comes back as a result,
+    // not as a return value. On the way back the engine is restarted if the access was granted:
+    // it reads isExternalStorageManager() only when its process starts, so until then the running
+    // engine would keep hiding the folder's contents from every listing.
+    val askAllFiles = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val granted = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R ||
+            android.os.Environment.isExternalStorageManager()
+        if (granted) Engine.restart(ctx)
+    }
     var prompt by rememberSaveable { mutableStateOf("") }
     var choose by rememberSaveable { mutableStateOf(false) }
     var optionsText by rememberSaveable { mutableStateOf("") }
@@ -822,6 +831,21 @@ private fun Composer() {
                                     }
                                     // In use straight away: a folder added is a folder chosen.
                                     Chat.setAgent(workspace = w.id)
+                                    // Added outside the app's own storage without all-files access: from
+                                    // here the folder lists as empty to the model, so the person is
+                                    // asked for the access now, while they are looking at the folder
+                                    // they just added, and the engine is restarted on the way back if
+                                    // it was granted.
+                                    if (outsideAppStorageNeedsAllFiles(ctx, pathText)) {
+                                        runCatching {
+                                            askAllFiles.launch(
+                                                android.content.Intent(
+                                                    android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                                    Uri.parse("package:${ctx.packageName}"),
+                                                )
+                                            )
+                                        }
+                                    }
                                     pathText = ""
                                     pathError = ""
                                     addFolder = false

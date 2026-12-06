@@ -76,6 +76,23 @@ bool path_glob_match(const std::string & pattern, const std::string & rel_path);
 // reason, naming the edit by its index, when one is missing, repeated, overlapping or changes nothing.
 bool apply_edits(const std::string & before, const json & edits, std::string & after, std::string & err);
 
+// Whether this process may reach the whole of shared storage (Android's all-files access), set
+// once at start from --storage-scope and read by every listing and read.
+//
+// Under scoped storage the system hides, from a folder's listing, every file this app did not
+// create, and refuses to open it — while the folder itself stays readable. A walk over it therefore
+// succeeds and returns nothing, and a search that cannot tell that apart from an empty folder
+// answers "Total matches: 0". A model reads that as "there is nothing here" and says so, which is
+// how a file sitting in plain sight gets reported as missing. With the scope limited, the tools
+// say so in the result instead.
+void set_storage_scope(bool full);
+bool storage_scope_full();
+// The sentence a result carries when the scope is limited: what was not seen, and why.
+extern const char *const k_storage_scope_note;
+
+// `text` followed by k_storage_scope_note when the scope is limited, unchanged otherwise.
+std::string with_storage_scope_note(const std::string & text);
+
 // What a tool did: the text the model reads, and for a file, the diff and the path a UI previews.
 struct ToolOutput {
     bool ok = true;

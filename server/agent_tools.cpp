@@ -3,7 +3,9 @@
 #include "json_util.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
+#include <cerrno>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -11,10 +13,43 @@
 #include <regex>
 #include <set>
 #include <sstream>
-
+#include <system_error>
+#if !defined(_WIN32)
+#include <dirent.h>
+#include <unistd.h>
+#endif
 namespace fs = std::filesystem;
 
 namespace bmoe::server::agent {
+
+namespace {
+// Full unless the app said otherwise: a caller that never passes --storage-scope keeps the behaviour
+// it had, and only the one that can ask the OS tells the engine what it found.
+std::atomic<bool> g_storage_scope_full{true};
+} // namespace
+
+void set_storage_scope(bool full) {
+    g_storage_scope_full.store(full, std::memory_order_relaxed);
+}
+
+bool storage_scope_full() {
+    return g_storage_scope_full.load(std::memory_order_relaxed);
+}
+
+// The sentence a result carries when the scope is limited: what the tool did not see, and why. The
+// last clause is the one that matters — the conclusion a model drew from a bare "0 matches" was
+// "the folder is empty", and a file it could not see was reported as missing.
+const char *const k_storage_scope_note =
+    "[Storage access is limited: this app is not allowed to read all files, so the system hides, "
+    "from every folder listing, the files it did not create itself, and refuses to open them. What "
+    "was not found is not evidence that it is absent: a file can still be opened by its exact path "
+    "while staying invisible to a listing. Say that you could not see it, not that the folder is "
+    "empty.]";
+
+std::string with_storage_scope_note(const std::string & text) {
+    if (storage_scope_full()) return text;
+    return text + (text.empty() || text.back() == '\n' ? "" : "\n") + k_storage_scope_note + "\n";
+}
 
 bool resolve_in_workspace(const std::string & root,
                           const std::string & requested,
@@ -32,7 +67,12 @@ bool resolve_in_workspace(const std::string & root,
     // is compared is where the file really is, not how the request spelled it.
     const fs::path real = fs::weakly_canonical(p, ec);
     if (ec) {
-        err = "cannot resolve " + requested;
+        // EACCES and ENOENT reach here alike, and "cannot resolve the name" tells the model
+        // nothing it can act on: a refused file is not a missing one. The tool result keeps one
+        // phrase for a refusal — "permission denied" — so what the model reads is the same either
+        // way it arrives here.
+        err = std::string("cannot access ") + requested +
+              (ec == std::errc::permission_denied ? " (permission denied)" : " (" + ec.message() + ")");
         return false;
     }
     // A link that survives resolution points at nothing: following it to write would create a file
@@ -349,15 +389,47 @@ struct Entry {
     std::string abs;
     bool dir = false;
 };
+// Whether the process may list this folder. `skip_permission_denied` steps over a refused folder and
+// clears the error code doing it, so the refusal is invisible after the fact: asking here is the
+// only way to tell "empty" from "not readable". A folder that does not exist is not refused.
+bool readable_dir(const fs::path & p) {
+#if defined(_WIN32)
+    std::error_code ec;
+    return fs::is_directory(p, ec);
+#else
+    DIR * d = ::opendir(p.c_str());
+    if (d) {
+        ::closedir(d);
+        return true;
+    }
+    // Only a refusal counts as "not readable": a folder that is gone is a different answer, and the
+    // walk reports it as one.
+    return errno != EACCES && errno != EPERM;
+#endif
+}
 
 // Everything under `base`, `max_depth` levels down (0: no limit), junk folders listed but not
 // entered, in path order. `truncated` when k_walk_max_entries stopped it.
-std::vector<Entry> walk(const std::string & base, long max_depth, bool & truncated) {
+//
+// A folder the process may not read leaves `denied` set and names it: without that the walk stops
+// silently and the caller answers "Total matches: 0", which reads as "there is nothing here" when
+// the truth is "this is not readable" — a model given the first goes on to say the workspace is
+// empty.
+std::vector<Entry> walk(const std::string & base, long max_depth, bool & truncated, std::string * denied) {
     std::vector<Entry> out;
     truncated = false;
+    if (denied) denied->clear();
     std::error_code ec;
     const fs::path root = fs::u8path(base);
+    if (!readable_dir(root)) {
+        if (denied) *denied = base;
+        return out;
+    }
     fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
+    if (ec) {
+        if (denied) *denied = base;
+        return out;
+    }
     for (; !ec && it != end; it.increment(ec)) {
         if (out.size() >= k_walk_max_entries) {
             truncated = true;
@@ -373,10 +445,21 @@ std::vector<Entry> walk(const std::string & base, long max_depth, bool & truncat
             bool skip = false;
             for (const char * s : k_walk_skip_dirs)
                 skip = skip || name == s;
-            if (skip || (max_depth > 0 && it.depth() + 1 >= max_depth)) it.disable_recursion_pending();
+            if (skip || (max_depth > 0 && it.depth() + 1 >= max_depth)) {
+                it.disable_recursion_pending();
+            } else if (!readable_dir(it->path())) {
+                // Refused: the subtree is left out, and its name goes back so the answer says so
+                // instead of counting the missing files as absent.
+                if (denied && denied->empty()) *denied = it->path().u8string();
+                it.disable_recursion_pending();
+            }
         }
         out.push_back(std::move(e));
     }
+    // A refused subfolder is not fatal: skip_permission_denied steps over it and the iteration
+    // goes on, but `it.increment(ec)` reports it all the same, so this is where the name is kept.
+    // After a failed increment the iterator is the end one, whose path() cannot be asked.
+    if (ec && denied) *denied = it == end ? base : it->path().u8string();
     std::sort(out.begin(), out.end(), [](const Entry & a, const Entry & b) { return a.rel < b.rel; });
     return out;
 }
@@ -479,7 +562,15 @@ bool read_whole(const std::string & path, std::string & out, std::string & err) 
     ss << f.rdbuf();
     out = ss.str();
     if (!f && !f.eof()) {
-        err = "cannot read the file";
+        // A read that stops short is not always a damaged file: on a FUSE mount it is how a refusal
+        // arrives, and access() is the cheapest way to say which of the two this is.
+        const bool denied =
+#if !defined(_WIN32)
+            ::access(path.c_str(), R_OK) != 0 && errno == EACCES;
+#else
+            false;
+#endif
+        err = denied ? "cannot read the file (permission denied)" : "cannot read the file";
         return false;
     }
     return true;
@@ -550,18 +641,30 @@ ToolOutput file_glob_search(const std::string & ws, const json & a) {
     bool truncated = false;
     std::string out;
     size_t total = 0;
-    for (const Entry & e : walk(base, std::max(0L, arg_int(a, "max_depth", 0)), truncated)) {
+    std::string denied;
+    for (const Entry & e : walk(base, std::max(0L, arg_int(a, "max_depth", 0)), truncated, &denied)) {
         if ((e.dir && type == "file") || (!e.dir && type == "dir")) continue;
         if (!path_glob_match(include, e.rel) || (!exclude.empty() && path_glob_match(exclude, e.rel))) continue;
         if (total++ < limit) out += e.rel + (e.dir ? "/" : "") + "\n";
     }
+    // Nothing found in a folder that was partly refused is not the same answer as nothing there,
+    // and a model reads the bare count as "the workspace is empty" and says so.
+    if (total == 0 && !denied.empty())
+        return fail("cannot read " + workspace_relative(ws, denied) +
+                    " (permission denied): the search found nothing, but the folder itself was not"
+                    " readable, which is not the same as empty");
     out += "\n---\nTotal matches: " + std::to_string(total) + "\n";
+    if (!denied.empty())
+        out += "[the search missed part of " + workspace_relative(ws, denied) +
+               ": permission denied. What is listed above is not everything there is.]\n";
     if (total > limit)
         out += "[" + std::to_string(limit) + " results limit reached (" + std::to_string(total) +
                " total matches). Refine the glob pattern to narrow the search.]\n";
     if (truncated)
         out += "[results truncated: the folder holds more than " + std::to_string(k_walk_max_entries) + " entries]\n";
-    return {true, out, "", ""};
+    // The listing is complete only within what the process may see: with the scope limited, the
+    // system removed entries before the tool ever looked at them, and only this sentence can say so.
+    return {true, with_storage_scope_note(out), "", ""};
 }
 
 ToolOutput grep_search(const std::string & ws, const json & a) {
@@ -591,12 +694,13 @@ ToolOutput grep_search(const std::string & ws, const json & a) {
     const long ctx = std::max(0L, arg_int(a, "context_lines", 0));
     const bool numbers = arg_bool(a, "return_line_numbers") || ctx > 0;
     std::vector<std::pair<std::string, std::string>> files; // absolute, as shown
+    std::string denied; // a folder the walk could not read: it is named in the answer
     std::error_code ec;
     if (fs::is_regular_file(fs::u8path(base), ec)) {
         files.emplace_back(base, req);
     } else if (fs::is_directory(fs::u8path(base), ec)) {
         bool truncated = false;
-        for (const Entry & e : walk(base, 0, truncated)) {
+        for (const Entry & e : walk(base, 0, truncated, &denied)) {
             if (e.dir || !path_glob_match(include, e.rel) || (!exclude.empty() && path_glob_match(exclude, e.rel)))
                 continue;
             // A link may lead out of the workspace; only what resolves inside it is read.
@@ -604,6 +708,10 @@ ToolOutput grep_search(const std::string & ws, const json & a) {
             if (!resolve_in_workspace(ws, e.abs, real, err)) continue;
             files.emplace_back(real, e.rel);
         }
+        if (files.empty() && !denied.empty())
+            return fail("cannot read " + workspace_relative(ws, denied) +
+                        " (permission denied): nothing was searched, which is not the same as no"
+                        " match");
     } else {
         return fail("path does not exist: " + req);
     }
@@ -641,11 +749,21 @@ ToolOutput grep_search(const std::string & ws, const json & a) {
             if (ctx > 0) out += "--\n";
         }
     }
+    // Nothing found in a folder that was partly refused is not the same answer as nothing there: the
+    // files that were skipped were never searched, and a model reads "Total matches: 0" as proof
+    // that the thing it was looking for is absent.
+    if (total == 0 && !denied.empty())
+        return fail("cannot read " + workspace_relative(ws, denied) +
+                    " (permission denied): the search found nothing, but part of the folder was not"
+                    " searched, which is not the same as no match");
     out += "\n---\nTotal matches: " + std::to_string(total) + "\n";
+    if (!denied.empty())
+        out += "[the search missed part of " + workspace_relative(ws, denied) +
+               ": permission denied. What is listed above is not everything there is.]\n";
     if (full)
         out += "[" + std::to_string(k_grep_max_matches) +
                " matches limit reached. Narrow the path/pattern/include to see more.]\n";
-    return {true, out, "", ""};
+    return {true, with_storage_scope_note(out), "", ""};
 }
 
 } // namespace bmoe::server::agent
