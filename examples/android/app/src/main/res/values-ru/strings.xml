@@ -139,7 +139,7 @@
     <string name="changes_reply">меняет ответ</string>
     <string name="check_updates">Проверить обновления</string>
     <string name="checking">Проверка…</string>
-    <string name="default">По умолчанию</string>
+    <string name="use_default">По умолчанию</string>
     <string name="download_apk_from_release">Скачайте APK со страницы релиза и установите поверх этого: модели и настройки сохранятся.</string>
     <string name="follow_system_or_always">Как в системе, или всегда светлая либо тёмная.</string>
     <string name="how_phone_runs_engine">Как этот телефон запускает движок.</string>

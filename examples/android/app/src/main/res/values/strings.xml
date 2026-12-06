@@ -140,7 +140,7 @@
     <string name="changes_reply">changes the reply</string>
     <string name="check_updates">Check for updates</string>
     <string name="checking">Checking…</string>
-    <string name="default">Default</string>
+    <string name="use_default">Default</string>
     <string name="download_apk_from_release">Download the APK from the release page and install it over this one: your models and settings stay.</string>
     <string name="follow_system_or_always">Follow the system, or always light or dark.</string>
     <string name="how_phone_runs_engine">How this phone runs the engine.</string>

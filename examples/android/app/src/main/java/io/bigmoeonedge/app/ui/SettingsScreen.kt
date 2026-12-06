@@ -407,7 +407,7 @@ private fun PortField(listening: Int?) {
         value = text,
         onValueChange = { text = it; error = null },
         label = { Text(stringResource(R.string.port)) },
-        placeholder = { Text(stringResource(R.string.default)) },
+        placeholder = { Text(stringResource(R.string.use_default)) },
         isError = error != null,
         supportingText = hint?.let { { Text(it) } },
         singleLine = true,
