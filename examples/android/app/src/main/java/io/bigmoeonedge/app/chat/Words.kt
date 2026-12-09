@@ -1,54 +1,57 @@
 package io.bigmoeonedge.app.chat
 
+import androidx.annotation.StringRes
+import io.bigmoeonedge.app.R
+
 /**
  * The words of the conversation's status line, its welcome and the figures under an answer: the
  * web UI's (ui/src/lib/text/en.ts, keys `buddy.*`, `conversation.welcome*` and `figure.*`), kept in
  * one place so the three UIs say the same thing. Where the web says "this computer" the phone says
  * "this phone"; the welcome drops the folder clause, since a phone has no workspaces.
+ *
+ * Every word is a string resource, so a person reads it in their own language: whoever shows one
+ * resolves it ([androidx.compose.ui.res.stringResource] where it composes, [android.content.Context.getString]
+ * where it does not).
  */
 object Words {
-    const val UNREACHABLE = "The engine is not running."
-    const val CONNECTING = "Connecting…"
-    const val MEASURING = "Measuring this phone…"
-    const val LOADING = "Loading the model…"
-    const val LOAD_ERROR = "The model did not load. See Models."
-    const val WRITING_UNSEEN = "Writing an answer"
-    const val THINKING = "Thinking…"
-    const val SENDING = "Sending…"
-    const val READING = "Reading your message…"
-    const val READING_LONG = "Still reading: a long message takes a while…"
-    const val NO_MODEL = "No model loaded"
-    const val STOPPED = "Stopped"
+    @StringRes val UNREACHABLE = R.string.chat_unreachable
+    @StringRes val CONNECTING = R.string.chat_connecting
+    @StringRes val MEASURING = R.string.chat_measuring
+    @StringRes val LOADING = R.string.chat_loading_model
+    @StringRes val LOAD_ERROR = R.string.chat_load_error
+    @StringRes val WRITING_UNSEEN = R.string.chat_writing_answer
+    @StringRes val THINKING = R.string.chat_thinking
+    @StringRes val SENDING = R.string.chat_sending
+    @StringRes val READING = R.string.chat_reading
+    @StringRes val READING_LONG = R.string.chat_reading_long
+    @StringRes val NO_MODEL = R.string.chat_no_model
+    @StringRes val STOPPED = R.string.chat_stopped
 
-    const val PRIVATE = "Private: everything stays on this phone."
-    const val WELCOME = "What shall we do?"
-    const val WELCOME_LINE = "Ask a question."
+    @StringRes val PRIVATE = R.string.chat_private
+    @StringRes val WELCOME = R.string.chat_welcome
+    @StringRes val WELCOME_LINE = R.string.chat_welcome_line
     /** Questions to try on an empty conversation, once a model can answer them. */
-    val TRIES = listOf(
-        "Plan three days in Lisbon in March, cheap and walkable.",
-        "Explain compound interest with a simple example.",
-        "Write a short, friendly email declining a meeting.",
+    val TRIES: List<Int> = listOf(
+        R.string.chat_try_lisbon,
+        R.string.chat_try_interest,
+        R.string.chat_try_email,
     )
-    const val COMPOSER_LOADING = "The model is loading; you can write as soon as it is ready."
+    @StringRes val COMPOSER_LOADING = R.string.chat_composer_loading
 
-    const val SPEED = "Answer speed"
-    const val SPEED_HINT = "Tokens written per second. A token is a piece of a word: about three quarters of a word in " +
-        "English. The plan expected rate is what the plan predicted for this phone."
-    const val CACHE = "Found in memory"
-    const val CACHE_HINT = "Of the parts of the model each token needed, how many were already in memory instead of read " +
-        "from the disk (the expert cache). More is faster."
-    const val TIME = "Where each token's time went"
-    const val TIME_HINT = "The time it took to write each token, split into what it was spent on. The parts add up to 100%."
-    const val PROMPT = "Reading the message"
-    const val PROMPT_HINT = "How fast the engine read what was new in this turn before writing. Earlier turns kept in the " +
-        "context are not read again."
-    const val CONTEXT = "Context used"
-    const val CONTEXT_HINT = "How much of the model's memory for text (its context) this conversation takes. When it is " +
-        "full, the conversation cannot go on: start a new one, or raise the context in Settings."
-    const val DRAFTS = "Guesses kept"
-    const val DRAFTS_HINT = "The share of tokens guessed ahead that the model confirmed. More kept means faster answers."
-    const val STOPPED_HINT = "The answer was stopped before it finished."
-    const val FIGURES_OPEN = "How it ran"
-    const val TO_PLAN = "See the plan"
-    const val TO_METRICS = "All figures"
+    @StringRes val SPEED = R.string.figure_speed
+    @StringRes val SPEED_HINT = R.string.figure_speed_hint
+    @StringRes val CACHE = R.string.figure_cache
+    @StringRes val CACHE_HINT = R.string.figure_cache_hint
+    @StringRes val TIME = R.string.figure_time
+    @StringRes val TIME_HINT = R.string.figure_time_hint
+    @StringRes val PROMPT = R.string.figure_prompt
+    @StringRes val PROMPT_HINT = R.string.figure_prompt_hint
+    @StringRes val CONTEXT = R.string.figure_context
+    @StringRes val CONTEXT_HINT = R.string.figure_context_hint
+    @StringRes val DRAFTS = R.string.figure_drafts
+    @StringRes val DRAFTS_HINT = R.string.figure_drafts_hint
+    @StringRes val STOPPED_HINT = R.string.figure_stopped_hint
+    @StringRes val FIGURES_OPEN = R.string.figure_open
+    @StringRes val TO_PLAN = R.string.figure_to_plan
+    @StringRes val TO_METRICS = R.string.figure_to_metrics
 }

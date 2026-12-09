@@ -1,6 +1,8 @@
 package io.bigmoeonedge.app.data
 
 import android.content.Context
+import io.bigmoeonedge.app.R
+import io.bigmoeonedge.app.chat.asText
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
@@ -67,7 +69,7 @@ object ModelDownloader {
         val missing = entry.files.filter { !File(dir, it.name).isFile }
         if (missing.isEmpty()) return@runCatching entry.fileName // all landed — caller re-scans
         val needed = missing.sumOf { s -> bytesStillNeeded(s.bytes, File(dir, s.name + DownloadWorker.PART_SUFFIX).length()) }
-        freeSpaceRefusal(needed, dir.usableSpace)?.let { error(it) }
+        freeSpaceRefusal(needed, dir.usableSpace, ctx.asText())?.let { error(it) }
 
         val requests = missing.map { s ->
             OneTimeWorkRequestBuilder<DownloadWorker>()
@@ -167,7 +169,7 @@ object ModelDownloader {
                     WorkInfo.State.FAILED -> if (settled.add(info.id) && primed) {
                         outcomes += Event.Failed(
                             name,
-                            info.outputData.getString(DownloadWorker.KEY_ERROR) ?: "download failed",
+                            info.outputData.getString(DownloadWorker.KEY_ERROR) ?: ctx.getString(R.string.download_failed_reason),
                         )
                     }
                     WorkInfo.State.CANCELLED -> settled.add(info.id) // user cancelled: no error to surface

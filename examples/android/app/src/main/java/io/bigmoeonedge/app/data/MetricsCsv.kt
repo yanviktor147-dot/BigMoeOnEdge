@@ -3,6 +3,8 @@ package io.bigmoeonedge.app.data
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
+import io.bigmoeonedge.app.R
+import io.bigmoeonedge.app.chat.Text
 import io.bigmoeonedge.app.engine.ParamSpec
 import java.io.File
 import java.util.Locale
@@ -37,11 +39,11 @@ internal class Csv(
      * (#136). Which settings change the reply is the parameter table's to say. Empty for a
      * pre-preamble CSV.
      */
-    fun label(glossary: ConfigGlossary): String {
+    fun label(glossary: ConfigGlossary, text: Text): String {
         if (info.isEmpty()) return ""
         val streamed = (info[PreambleFacts.STREAMING] ?: info[PreambleFacts.STREAMING_BEFORE])
-            ?.let { if (it == "1") "streamed" else "mmap baseline" }
-        val lossy = glossary.lossyChanged(info).map { (spec, v) -> "${spec.label} ${glossary.value(spec.key, v)}" }
+            ?.let { if (it == "1") text.get(R.string.run_streamed) else text.get(R.string.run_mmap_baseline) }
+        val lossy = glossary.lossyChanged(info).map { (spec, v) -> "${spec.label} ${glossary.value(spec.key, v, text)}" }
         return (listOfNotNull(info[PreambleFacts.MODEL], streamed) + lossy).joinToString(" · ")
     }
 
@@ -88,7 +90,7 @@ internal class Csv(
  * for a two-turn Qwen session. Reads only the file's `#` lines. Empty when the file has no header
  * (a pre-preamble CSV), so the caller falls back to the filename.
  */
-internal fun runTitle(file: File): String {
+internal fun runTitle(file: File, text: Text): String {
     val lines = runCatching { file.readLines() }.getOrElse { return "" }
     // Find the `model=` token wherever it sits in the preamble, rather than requiring the line to
     // begin with it: the preamble grows by appending keys and lines, and a title should not be the
@@ -101,7 +103,7 @@ internal fun runTitle(file: File): String {
     val initial = model.first().uppercaseChar()
     val tps = lines.filter { it.startsWith("# summary") }
         .mapNotNull { summaryFields(it)["tok/s"]?.toFloatOrNull() }
-    val tpsStr = if (tps.isEmpty()) "" else tps.joinToString("→") { fmt(it) } + " t/s"
+    val tpsStr = if (tps.isEmpty()) "" else text.get(R.string.fmt_run_tps, tps.joinToString("→") { fmt(it) })
     return listOf(initial.toString(), tpsStr).filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
@@ -125,24 +127,24 @@ internal class ConfigGlossary(val params: List<ParamSpec>) {
     private val byKey = params.associateBy { preambleKey(it.key) }
 
     fun spec(key: String): ParamSpec? = byKey[key]
-    fun label(key: String): String = spec(key)?.label ?: PreambleFacts.label(key) ?: key
+    fun label(key: String, text: Text): String = spec(key)?.label ?: PreambleFacts.label(key, text) ?: key
 
     /** A preamble value as the table types it: a switch as on/off, a number with its unit. */
-    fun value(key: String, v: String): String {
+    fun value(key: String, v: String, text: Text): String {
         val s = spec(key) ?: return v
         return when {
-            s.type == "bool" -> if (v == "1" || v == "true") "on" else "off"
+            s.type == "bool" -> if (v == "1" || v == "true") text.get(R.string.value_on) else text.get(R.string.value_off)
             s.unit != null && v.toDoubleOrNull() != null -> "$v ${s.unit}"
             else -> v
         }
     }
 
     /** Every row of a preamble as (key, label, value): the facts first, then the table's order, then the rest. */
-    fun rows(info: Map<String, String>): List<Triple<String, String, String>> {
-        val facts = info.keys.filter { PreambleFacts.label(it) != null && spec(it) == null }
+    fun rows(info: Map<String, String>, text: Text): List<Triple<String, String, String>> {
+        val facts = info.keys.filter { PreambleFacts.has(it) && spec(it) == null }
         val settings = params.map { preambleKey(it.key) }.filter { it in info }
         val rest = info.keys.filter { it !in facts && it !in settings }.sorted()
-        return (facts + settings + rest).map { k -> Triple(k, label(k), value(k, info.getValue(k))) }
+        return (facts + settings + rest).map { k -> Triple(k, label(k, text), value(k, info.getValue(k), text)) }
     }
 
     /** The settings of a run that change the reply and are not at their default, in table order. */
@@ -198,5 +200,6 @@ internal fun shareCsv(context: Context, files: List<File>) {
         if (uris.size == 1) putExtra(Intent.EXTRA_STREAM, uris[0]) else putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    runCatching { context.startActivity(Intent.createChooser(intent, "Share metrics").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    val title = context.getString(R.string.run_share_title)
+    runCatching { context.startActivity(Intent.createChooser(intent, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }

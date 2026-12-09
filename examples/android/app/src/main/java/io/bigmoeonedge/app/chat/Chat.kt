@@ -5,6 +5,7 @@ import io.bigmoeonedge.app.data.Conversation
 import io.bigmoeonedge.app.data.ConversationStore
 import io.bigmoeonedge.app.engine.ApiException
 import io.bigmoeonedge.app.engine.Engine
+import io.bigmoeonedge.app.R
 import io.bigmoeonedge.app.engine.catching
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,17 +38,40 @@ data class ChatUi(
     val draftSystem: String = "",
     /** How far the open conversation's round is through reading its prompt, until its answer starts. */
     val prefill: Prefill? = null,
+    /** What this server offers a conversation: its tools, its commands, its agents, its MCP servers. */
+    val caps: AgentCaps = AgentCaps(),
+    /** The folders a conversation may work in. */
+    val workspaces: List<Workspace> = emptyList(),
+    /** A new chat's mode, workspace id and route, sent when its first message makes the conversation. */
+    val draftMode: String = ConversationSummary.MODE_ASK,
+    val draftWorkspace: String = "",
+    val draftRoute: String = "",
 ) {
     /** The system prompt the person set: the open conversation's, else the new chat's. */
     val system get() = open?.system ?: draftSystem
 
     /** An answer is being written in the open conversation: Stop instead of Send. */
     val running get() = open?.busy == true || items.any { it.streaming }
+
+    /** A tool call waits for the person: its card shows Approve and Deny. */
+    val awaiting get() = items.any { it.kind == ChatItem.KIND_TOOL && it.state == ChatItem.TOOL_WAITING }
+
+    /** What the agent may do here: the open conversation's, else what a new chat will be made with. */
+    val mode get() = open?.mode ?: draftMode
+
+    /** The workspace the agent works in: the open conversation's, else the one a new chat will get. */
+    val workspaceId get() = open?.workspace ?: draftWorkspace
+
+    /** The open conversation's workspace row, when it has one. */
+    val workspace get() = workspaces.firstOrNull { it.id == workspaceId }
+
+    /** Tools are offered only with a folder to work in and a mode that may act. */
+    val toolsOn get() = caps.tools && workspaceId.isNotEmpty() && mode != ConversationSummary.MODE_ASK
 }
 
 /**
- * The conversations, held by the server (docs/agent.md) and plain chat, since the app starts its
- * server with `--chat-only`: this object lists them, opens one, sends, and follows the
+ * The conversations, held by the server (docs/agent.md) and plain chat: this object lists them,
+ * opens one, sends, and follows the
  * `conversation`, `item` and `delta` events the engine's one event stream carries. Nothing of a
  * conversation is kept on the phone: an answer goes on in the server process whether a screen is
  * open or not, and the transcript is rebuilt from the server.
@@ -58,6 +82,9 @@ object Chat {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var appContext: Context? = null
+
+    /** The app strings, for the refusals this object writes itself: unset until [init]. */
+    private fun words(): Text? = appContext?.asText()
     @Volatile private var migrated = false
 
     fun init(ctx: Context) {
@@ -74,6 +101,8 @@ object Chat {
         scope.launch {
             migrateOnce()
             refreshConversations()
+            refreshCaps()
+            refreshWorkspaces()
             _state.value.open?.id?.let { reopen(it) }
         }
     }
@@ -146,7 +175,7 @@ object Chat {
 
     fun newConversation() {
         // A system prompt is the conversation's own: a new chat starts without one, as llama.cpp's web UI does.
-        _state.update { it.copy(open = null, items = emptyList(), error = null, errorCode = "", draftSystem = "", prefill = null) }
+        _state.update { it.copy(open = null, items = emptyList(), error = null, errorCode = "", draftSystem = "", prefill = null, draftMode = ConversationSummary.MODE_ASK, draftWorkspace = "", draftRoute = "") }
     }
 
     /**
@@ -181,12 +210,101 @@ object Chat {
         scope.launch { reopen(id) }
     }
 
-    private fun reopen(id: String) {
+    // ── the agent's capabilities and folders ──
+
+    /** What this server offers: tools, commands, agents, MCP servers. A server without the route leaves it empty. */
+    suspend fun refreshCaps() = withContext(Dispatchers.IO) {
         try {
-            val c = ConversationFull.of(Engine.api().conversation(id))
-            _state.update { it.copy(open = c.summary, items = c.items, opening = false) }
-        } catch (t: Throwable) {
-            _state.update { it.copy(opening = false, error = t.message ?: "The conversation could not be read.", errorCode = (t as? ApiException)?.code.orEmpty()) }
+            val caps = AgentCaps.of(Engine.api().agent())
+            _state.update { it.copy(caps = caps) }
+        } catch (_: Throwable) {
+        }
+    }
+
+    suspend fun refreshWorkspaces() = withContext(Dispatchers.IO) {
+        try {
+            val list = Workspace.list(Engine.api().workspaces())
+            _state.update { it.copy(workspaces = list) }
+        } catch (_: Throwable) {
+        }
+    }
+
+    /**
+     * Adds the folder at [path] as a workspace, so a conversation can be given it; [onDone] hears the
+     * workspace the server answered with, or null and the reason (the server's own text: "not a
+     * folder: ... (give the absolute path of an existing folder)").
+     */
+    fun addWorkspace(path: String, onDone: (Workspace?, String?) -> Unit = { _, _ -> }) {
+        val p = path.trim()
+        if (p.isEmpty()) {
+            onDone(null, words()?.get(R.string.give_absolute_folder))
+            return
+        }
+        scope.launch {
+            catching { Workspace.of(Engine.api().addWorkspace(p)) }.onSuccess { w ->
+                _state.update { s -> s.copy(workspaces = (s.workspaces.filter { it.id != w.id } + w).sortedBy { it.name.lowercase() }) }
+                onDone(w, null)
+            }.onFailure { onDone(null, it.message ?: words()?.get(R.string.could_not_add_folder)) }
+        }
+    }
+
+    fun removeWorkspace(id: String) {
+        scope.launch {
+            catching { Engine.api().removeWorkspace(id) }.onSuccess {
+                refreshWorkspaces()
+                // A conversation pointed at it loses its tools with it: re-read the open one.
+                _state.value.open?.let { if (it.workspace == id) reopen(it.id) }
+            }.onFailure { fail(it) }
+        }
+    }
+
+    /**
+     * Sets what the agent may do in the open conversation — its [mode], its [workspace] — through the
+     * one PATCH the route takes, as [setSystem] does. A new chat keeps them and sends them with its
+     * first message.
+     */
+    fun setAgent(mode: String? = null, workspace: String? = null, route: String? = null, onDone: (Boolean) -> Unit = {}) {
+        val id = _state.value.open?.id
+        if (id == null) {
+            // A new chat has no conversation yet: what is chosen here is sent with its first message.
+            _state.update { s -> s.copy(draftMode = mode ?: s.draftMode, draftWorkspace = workspace ?: s.draftWorkspace, draftRoute = route ?: s.draftRoute) }
+            onDone(true)
+            return
+        }
+        val body = JSONObject()
+        if (mode != null) body.put("mode", mode)
+        if (workspace != null) body.put("workspace", if (workspace.isEmpty()) JSONObject.NULL else workspace)
+        if (route != null) body.put("route", route)
+        scope.launch {
+            catching { ConversationSummary.of(Engine.api().patchConversation(id, body)) }.onSuccess { c ->
+                _state.update { s ->
+                    s.copy(open = if (s.open?.id == id) c else s.open, conversations = s.conversations.map { if (it.id == id) c else it })
+                }
+                onDone(true)
+            }.onFailure {
+                fail(it)
+                onDone(false)
+            }
+        }
+    }
+
+    /**
+     * Answers a tool call that waits: `approve` runs it, `deny` refuses it. The card's next event
+     * carries what the server made of it.
+     */
+    fun answer(item: String, decision: String) {
+        val open = _state.value.open ?: return
+        scope.launch { catching { Engine.api().approval(open.id, item, decision) }.onFailure { fail(it) } }
+    }
+
+    private fun reopen(id: String) {
+        scope.launch {
+            try {
+                val c = ConversationFull.of(Engine.api().conversation(id))
+                _state.update { it.copy(open = c.summary, items = c.items, opening = false) }
+            } catch (t: Throwable) {
+                _state.update { it.copy(opening = false, error = t.message ?: words()?.get(R.string.chat_open_failed), errorCode = (t as? ApiException)?.code.orEmpty()) }
+            }
         }
     }
 
@@ -224,7 +342,7 @@ object Chat {
         val up = Engine.current.serverUp
         _state.update {
             it.copy(
-                error = if (up) "Load a model first, from Models." else "The engine is not running.",
+                error = words()?.get(if (up) R.string.load_model_first else R.string.engine_not_running),
                 errorCode = if (up) ApiException.CODE_NO_MODEL else "",
             )
         }
@@ -251,6 +369,12 @@ object Chat {
                 if (open == null) {
                     val body = JSONObject().put("title", Conversation.titleFor(prompt))
                     if (_state.value.draftSystem.isNotEmpty()) body.put("system", _state.value.draftSystem)
+                    // What the person chose for this new chat: a folder to work in, what the agent may
+                    // do there, and where the model goes. Without a folder there are no tools.
+                    val now = _state.value
+                    if (now.draftWorkspace.isNotEmpty()) body.put("workspace", now.draftWorkspace)
+                    if (now.draftMode != ConversationSummary.MODE_ASK) body.put("mode", now.draftMode)
+                    if (now.draftRoute.isNotEmpty()) body.put("route", now.draftRoute)
                     open = ConversationSummary.of(api.createConversation(body))
                     val made = open
                     _state.update { it.copy(open = made, items = emptyList(), draftSystem = "", conversations = listOf(made) + it.conversations.filter { c -> c.id != made.id }) }

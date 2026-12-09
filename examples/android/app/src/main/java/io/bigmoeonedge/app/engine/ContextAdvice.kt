@@ -1,5 +1,8 @@
 package io.bigmoeonedge.app.engine
 
+import io.bigmoeonedge.app.R
+import io.bigmoeonedge.app.chat.Text
+
 /**
  * What the screens say about the loaded session's context against what a client of the server
  * sends. The recommendation, whether the context is short of it and the parameter that raises it
@@ -34,8 +37,6 @@ fun contextWarning(model: ModelInfo?, params: List<ParamSpec>?): ContextWarning?
 }
 
 /** The warning's text: what happened or what will, then the figures (same as the web UI's). */
-fun ContextWarning.text(): String {
-    val cost = "Raising it takes memory from the expert cache."
-    return if (refused) "A request was refused: it did not fit the context of $nCtx tokens. Coding agents need $recommended. $cost"
-    else "Coding agents need a larger context: $recommended tokens, this model has $nCtx. $cost"
-}
+fun ContextWarning.text(t: Text): String =
+    if (refused) t.get(R.string.fmt_ctx_refused, nCtx, recommended)
+    else t.get(R.string.fmt_ctx_short, recommended, nCtx)

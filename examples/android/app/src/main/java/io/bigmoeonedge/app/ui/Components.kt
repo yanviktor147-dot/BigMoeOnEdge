@@ -11,8 +11,28 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import io.bigmoeonedge.app.R
 
 /** Shared UI atoms used by the screens. */
+
+/** A byte count as a size in the device's own language: decimal comma and unit come from resources. */
+@Composable
+fun gbText(bytes: Long): String = stringResource(R.string.fmt_gb, bytes.toDouble() / 1_000_000_000L)
+
+/** "Resume (1.5 GB of 20.0 GB)", both sizes in the device's own language. */
+@Composable
+fun resumeText(received: Long, total: Long): String = stringResource(R.string.fmt_resume, gbText(received), gbText(total))
+
+/**
+ * Two pieces of text that meet on one line, with a space kept between them.
+ *
+ * AAPT2 trims leading and trailing spaces from a string resource, so a resource written " (Q4_0)"
+ * arrives as "(Q4_0)": glued to the name before it, the line reads "name(Q4_0)". The resource keeps
+ * the separator where a translator can see it; this puts it back at the join.
+ */
+fun joined(a: String, b: String): String =
+    if (a.isEmpty() || b.isEmpty() || a.endsWith(' ') || b.startsWith(' ')) a + b else "$a $b"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -136,11 +156,11 @@ fun EngineDown(engine: io.bigmoeonedge.app.engine.EngineUi) {
     if (engine.serverUp) return
     val why = engine.serverError?.lineSequence()?.firstOrNull()?.take(120)
     if (why == null) {
-        Text("Starting the engine…", color = tokens.muted, fontSize = 13.sp)
+        Text(stringResource(R.string.starting_engine), color = tokens.muted, fontSize = 13.sp)
         return
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(why, color = tokens.err, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        OutlinedButton(shape = Corner, onClick = { io.bigmoeonedge.app.engine.Engine.start(context) }) { Text("Start engine") }
+        OutlinedButton(shape = Corner, onClick = { io.bigmoeonedge.app.engine.Engine.start(context) }) { Text(stringResource(R.string.start_engine)) }
     }
 }

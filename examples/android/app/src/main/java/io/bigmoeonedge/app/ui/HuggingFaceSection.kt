@@ -25,9 +25,11 @@ import io.bigmoeonedge.app.data.hfStep
 import io.bigmoeonedge.app.data.HfModel
 import io.bigmoeonedge.app.data.HfRepoHit
 import io.bigmoeonedge.app.engine.ApiException
-import io.bigmoeonedge.app.data.gbLabel
 import io.bigmoeonedge.app.engine.Engine
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import io.bigmoeonedge.app.R
 
 /**
  * A model from a Hugging Face repository, as four steps a person follows (docs/screens.md, "Models"):
@@ -113,7 +115,7 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
 
     val step = hfStep(listed = models != null || hits != null, chosen = chosen != null, checked = facts != null, added = added.isNotEmpty())
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("From Hugging Face", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+        Text(stringResource(R.string.from_hugging_face), fontWeight = FontWeight.Medium, fontSize = 14.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             HF_STEPS.forEachIndexed { i, label ->
                 val colour = when {
@@ -122,14 +124,14 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
                 Text(
-                    "${i + 1} $label", fontSize = 12.sp, color = colour,
+                    "${i + 1} ${stringResource(label)}", fontSize = 12.sp, color = colour,
                     fontWeight = if (i == step) FontWeight.Bold else FontWeight.Normal,
                     modifier = Modifier.border(if (i == step) 2.dp else 1.dp, colour).padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             }
         }
         Text(
-            "A model's name to search for, or a repository. The server lists the repository's gguf files, reads the header of the one you pick before any download, and says whether it fits here.",
+            stringResource(R.string.hf_intro),
             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         // The keyboard's own key finds, as the button does and on the same terms; the keyboard then
@@ -139,7 +141,7 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
         val find = KeyboardActions(onSearch = { if (canList) { focus.clearFocus(); list() } })
         OutlinedTextField(
             value = repo, onValueChange = { repo = it },
-            label = { Text("Search, or owner/name, or a huggingface.co link") },
+            label = { Text(stringResource(R.string.search_or_owner_name)) },
             singleLine = true, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = find,
         )
@@ -148,16 +150,16 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
                 colors = primaryButtonColors(),
                 shape = Corner, onClick = { list() },
                 enabled = canList, modifier = Modifier.weight(1f),
-            ) { Text(if (busy == "list") "Looking…" else "Find") }
+            ) { Text(if (busy == "list") stringResource(R.string.looking) else stringResource(R.string.find)) }
             OutlinedButton(shape = Corner, onClick = { askToken = !askToken }, modifier = Modifier.weight(1f)) {
-                Text(if (askToken) "Hide token" else "Token")
+                Text(if (askToken) stringResource(R.string.hide_token) else stringResource(R.string.token))
             }
         }
         if (askToken) {
             OutlinedTextField(
                 value = token, onValueChange = { token = it },
-                label = { Text("Access token, for a gated or private repository") },
-                supportingText = { Text("Used for these requests and kept nowhere.", fontSize = 11.sp) },
+                label = { Text(stringResource(R.string.access_token_gated_or)) },
+                supportingText = { Text(stringResource(R.string.used_these_requests_kept), fontSize = 11.sp) },
                 singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = find,
             )
@@ -166,7 +168,7 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
 
         hits?.takeIf { models == null }?.let { found ->
             if (found.isEmpty()) {
-                Text("No repository with gguf files matches \"$repo\".", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.fmt_no_repo_match, repo), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 found.forEach { h ->
                     Column(
@@ -178,9 +180,9 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
                         Text(h.id, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
                             listOfNotNull(
-                                "${h.downloads} downloads", "${h.likes} likes",
-                                FileRole.isoDate(h.modified).takeIf { it.isNotEmpty() }?.let { "updated $it" },
-                                if (h.gated) "gated: needs a token" else null,
+                                stringResource(R.string.fmt_downloads_likes, h.downloads.toString(), h.likes.toString()),
+                                FileRole.isoDate(h.modified).takeIf { it.isNotEmpty() }?.let { stringResource(R.string.fmt_updated, it) },
+                                if (h.gated) stringResource(R.string.gated_token) else null,
                             ).joinToString(" · "),
                             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -192,12 +194,12 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
         models?.let { list ->
             if (hits != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(shape = Corner, onClick = { back() }) { Text("Back to the results") }
+                    OutlinedButton(shape = Corner, onClick = { back() }) { Text(stringResource(R.string.back_results)) }
                     Text(listed, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 }
             }
             if (list.isEmpty()) {
-                Text("No gguf files in $listed.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.fmt_no_files, listed), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 // Files whose names suggest a projector or a draft head go after the models, folded:
                 // the name is only a hint, so they can still be checked, and the header then decides.
@@ -216,9 +218,9 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
                             Text(
                                 listOfNotNull(
                                     m.quant.takeIf { it.isNotEmpty() },
-                                    "~${gbLabel(m.bytes)}",
-                                    if (m.count > 1) "${m.count} shards" else null,
-                                    if (!m.complete) "incomplete" else null,
+                                    stringResource(R.string.fmt_approx, gbText(m.bytes)),
+                                    if (m.count > 1) pluralStringResource(R.plurals.shards, m.count, m.count) else null,
+                                    if (!m.complete) stringResource(R.string.incomplete) else null,
                                 ).joinToString(" · "),
                                 fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -228,9 +230,9 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
                 main.forEach { ModelChoice(it) }
                 if (companions.isNotEmpty()) {
                     TextButton(shape = Corner, onClick = { companionsOpen = !companionsOpen }, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                        val hint = pluralStringResource(R.plurals.companions_hint, companions.size, companions.size)
                         Text(
-                            "${companions.size} companion ${if (companions.size == 1) "file" else "files"} (projectors, draft heads, going by their names; Check reads the header)" +
-                                if (companionsOpen) "" else " · show",
+                            if (companionsOpen) hint else hint + " · " + stringResource(R.string.show_short),
                             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -240,8 +242,8 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
                     colors = primaryButtonColors(),
                     shape = Corner, onClick = { inspect() },
                     enabled = chosen != null && busy.isEmpty(), modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (busy == "inspect") "Reading the header…" else "Check it fits here") }
-                if (chosen == null) Hint("Pick a model above first.")
+                ) { Text(if (busy == "inspect") stringResource(R.string.reading_header) else stringResource(R.string.check_fits_here)) }
+                if (chosen == null) Hint(stringResource(R.string.pick_model_above_first))
             }
         }
 
@@ -257,29 +259,29 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
             }
             if (f.readable) {
                 val lines = buildList {
-                    add("Architecture: ${f.arch.ifEmpty { "?" }}")
-                    if (FileRole.isCompanion(f.role)) add("What it is: ${FileRole.label(f.role)}")
-                    add(if (f.isMoe) "Experts: ${f.nExpert}, ${f.nExpertUsed} per token" else "Experts: none (dense)")
+                    add(stringResource(R.string.fmt_arch, f.arch.ifEmpty { "?" }))
+                    if (FileRole.isCompanion(f.role)) add(stringResource(R.string.fmt_what_it_is, stringResource(FileRole.labelRes(f.role))))
+                    add(if (f.isMoe) stringResource(R.string.fmt_experts, f.nExpert, f.nExpertUsed) else stringResource(R.string.experts_dense))
                     if (f.streamable) {
-                        add("Layers: ${f.nLayer} (${f.nMoeLayer} with experts)")
-                        add("Resident: ~${gbLabel(f.denseBytes)}")
-                        add("Experts on flash: ~${gbLabel(f.expertBytes)}, ~${f.tokenCycleBytes shr 20} MiB a token")
+                        add(stringResource(R.string.fmt_layers, f.nLayer, f.nMoeLayer))
+                        add(stringResource(R.string.fmt_resident, gbText(f.denseBytes)))
+                        add(stringResource(R.string.fmt_experts_flash, gbText(f.expertBytes), f.tokenCycleBytes shr 20))
                     }
-                    add("On disk: ~${gbLabel(f.bytes)}" + if (f.files > 1) " in ${f.files} files" else "")
+                    add(stringResource(R.string.fmt_on_disk, gbText(f.bytes)) + if (f.files > 1) " " + stringResource(R.string.fmt_in_files, f.files) else "")
                 }
                 lines.forEach { Text(it, fontSize = 12.sp) }
             }
             Text(f.memory, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(f.disk, fontSize = 12.sp, color = if (f.downloadable) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
             if (added.isNotEmpty()) {
-                Text("Downloading: follow it in Your models; Load appears on its row when it is done.", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(R.string.downloading_follow_models_load), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
             } else {
                 Button(
                     colors = primaryButtonColors(),
                     shape = Corner, onClick = { add() },
                     enabled = f.downloadable && chosen.complete && busy.isEmpty(), modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (busy == "add") "Starting…" else "Download") }
-                if (!chosen.complete) Hint("Shards are missing from the repository: it cannot be downloaded whole.")
+                ) { Text(if (busy == "add") stringResource(R.string.starting) else stringResource(R.string.download)) }
+                if (!chosen.complete) Hint(stringResource(R.string.shards_are_missing_from))
             }
         }
     }

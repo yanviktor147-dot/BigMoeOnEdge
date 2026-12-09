@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.bigmoeonedge.app.R
 import io.bigmoeonedge.app.chat.Chat
+import io.bigmoeonedge.app.chat.asText
 import io.bigmoeonedge.app.data.CatalogEntry
 import io.bigmoeonedge.app.data.CheckState
 import io.bigmoeonedge.app.data.Eta
@@ -42,15 +43,14 @@ import io.bigmoeonedge.app.data.SafImport
 import io.bigmoeonedge.app.data.Setup
 import io.bigmoeonedge.app.data.Tone
 import io.bigmoeonedge.app.data.checkTone
-import io.bigmoeonedge.app.data.gbLabel
 import io.bigmoeonedge.app.data.libraryRows
 import io.bigmoeonedge.app.data.mayDownload
-import io.bigmoeonedge.app.data.resumeLabel
 import io.bigmoeonedge.app.engine.Engine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import androidx.compose.ui.res.stringResource
 
 /**
  * The first run (docs/screens.md, "First run"; the web UI's Setup): one path to the first private
@@ -63,6 +63,7 @@ import java.util.Locale
 @Composable
 fun SetupScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit, onOpenModels: () -> Unit) {
     val context = LocalContext.current
+    val words = remember(context) { context.asText() }
     val engine by Engine.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
@@ -116,6 +117,10 @@ fun SetupScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit, onOpenMod
     val left = Eta.secondsLeft(samples, total)
     val speed = Eta.rate(samples)
 
+    val errDownloadStart = stringResource(R.string.err_download_did_not_start)
+    val errModelLoad = stringResource(R.string.err_model_did_not_load)
+    val errImport = stringResource(R.string.err_import_file_failed)
+
     fun download(e: CatalogEntry) = scope.launch {
         repick = false
         busy = true
@@ -123,7 +128,7 @@ fun SetupScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit, onOpenMod
         failure = null
         withContext(Dispatchers.IO) { ModelDownloader.enqueueEntry(context, e) }
             .onSuccess { Engine.refreshModels() }
-            .onFailure { actionError = it.message ?: "The download did not start." }
+            .onFailure { actionError = it.message ?: errDownloadStart }
         busy = false
     }
 
@@ -135,7 +140,7 @@ fun SetupScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit, onOpenMod
         if (started) return
         started = true
         actionError = ""
-        scope.launch { Engine.load(path).onFailure { started = false; actionError = it.message ?: "The model did not load." } }
+        scope.launch { Engine.load(path).onFailure { started = false; actionError = it.message ?: errModelLoad } }
     }
     LaunchedEffect(step, engine.loading, row?.state, actionError) {
         if (step == 3 && !engine.loading && row?.state == RowState.ON_DEVICE && actionError.isEmpty()) start()
@@ -144,7 +149,7 @@ fun SetupScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit, onOpenMod
     LaunchedEffect(engine.info?.state) {
         if (started && engine.info?.state == "error") {
             started = false
-            actionError = engine.info?.error?.ifEmpty { null } ?: "The model did not load."
+            actionError = engine.info?.error?.ifEmpty { null } ?: errModelLoad
         }
     }
     // The conversation opens when the model can answer, not when the load request returns.
@@ -160,9 +165,9 @@ fun SetupScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit, onOpenMod
         if (uri == null) return@rememberLauncherForActivityResult
         importing = -1f
         scope.launch {
-            SafImport.importGguf(context, uri) { copied, all -> importing = if (all > 0) (copied.toFloat() / all).coerceIn(0f, 1f) else -1f }
+            SafImport.importGguf(context, uri, words) { copied, all -> importing = if (all > 0) (copied.toFloat() / all).coerceIn(0f, 1f) else -1f }
                 .onSuccess { importing = null; Engine.refreshModels(); onOpenModels() }
-                .onFailure { importing = null; actionError = it.message ?: "The file could not be imported." }
+                .onFailure { importing = null; actionError = it.message ?: errImport }
         }
     }
 
@@ -170,7 +175,7 @@ fun SetupScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit, onOpenMod
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("Get started") },
+                title = { Text(stringResource(R.string.get_started)) },
                 navigationIcon = { Box(Modifier.padding(start = 16.dp)) { BrandMark(wordmark = false) } },
                 colors = shellTopBarColors(),
             )
@@ -189,28 +194,28 @@ fun SetupScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit, onOpenMod
                         !engine.serverUp -> EngineDown(engine)
                         models == null -> SkeletonLine()
                         chosen == null -> Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("No model is suggested here. Find one in", modifier = Modifier.weight(1f, fill = false))
-                            TextButton(onClick = onOpenModels) { Text("Models") }
+                            Text(stringResource(R.string.no_model_suggested_here), modifier = Modifier.weight(1f, fill = false))
+                            TextButton(onClick = onOpenModels) { Text(stringResource(R.string.models)) }
                         }
                         step == 1 -> {
-                            SheetHeading("Pick a model")
+                            SheetHeading(stringResource(R.string.pick_a_model_title))
                             // Said before the list, with the two ways around it as buttons: the list is a
                             // suggestion, and a gguf already on the phone must not hide under the sheet.
-                            Text("Any gguf model runs here. Use one you already have, find another, or start from a suggestion.", fontSize = 14.sp)
-                            OutlinedButton(shape = Corner, onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Use a gguf file on this phone") }
-                            OutlinedButton(shape = Corner, onClick = onOpenModels, modifier = Modifier.fillMaxWidth()) { Text("Find a model on Hugging Face") }
-                            Text("Suggested for a first run", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text(stringResource(R.string.any_gguf_model_runs), fontSize = 14.sp)
+                            OutlinedButton(shape = Corner, onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.use_gguf_file_phone)) }
+                            OutlinedButton(shape = Corner, onClick = onOpenModels, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.find_model_hugging_face)) }
+                            Text(stringResource(R.string.suggested_first_run), fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             if (choices.isNotEmpty()) {
                                 choices.forEach { e ->
                                     ChoiceCard(
-                                        title = e.title, size = gbLabel(e.bytes), checked = checks[e.id] as? CheckState.Done,
+                                        title = e.title, size = gbText(e.bytes), checked = checks[e.id] as? CheckState.Done,
                                         selected = chosen.id == e.id, onClick = { pick = e.id },
                                     )
                                 }
                             } else {
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(chosen.title, fontWeight = FontWeight.Bold)
-                                    Text(gbLabel(chosen.bytes), fontSize = 13.sp, color = tokens.muted)
+                                    Text(gbText(chosen.bytes), fontSize = 13.sp, color = tokens.muted)
                                 }
                             }
                             val check = checks[chosen.id]
@@ -223,62 +228,62 @@ fun SetupScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit, onOpenMod
                             }
                             CheckPanel(chosen.title, check)
                             Button(shape = Corner, colors = primaryButtonColors(), enabled = !busy && engine.serverUp && mayDownload(check), onClick = { download(chosen) }) {
-                                Text(if (chosen.partial) resumeLabel(chosen.received, chosen.bytes) else "Download, ${gbLabel(chosen.bytes)}")
+                                Text(if (chosen.partial) resumeText(chosen.received, chosen.bytes) else stringResource(R.string.fmt_download_size, gbText(chosen.bytes)))
                             }
-                            Text("It resumes where it stopped if the connection drops.", fontSize = 13.sp, color = tokens.muted)
-                            failure?.let { Text("The download stopped. Check the connection and the free space, then resume: $it", fontSize = 13.sp, color = tokens.err) }
+                            Text(stringResource(R.string.resumes_where_stopped_if), fontSize = 13.sp, color = tokens.muted)
+                            failure?.let { Text(stringResource(R.string.fmt_download_stopped, it), fontSize = 13.sp, color = tokens.err) }
                         }
                         step == 2 && paused -> {
-                            SheetHeading("Download of ${chosen.title} paused")
+                            SheetHeading(stringResource(R.string.fmt_download_of_paused, chosen.title))
                             val frac = if (chosen.bytes > 0) (chosen.received.toFloat() / chosen.bytes).coerceIn(0f, 1f) else 0f
                             LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(Corner), trackColor = tokens.surface2)
                             Text(
-                                "${gbLabel(chosen.received)} of ${gbLabel(chosen.bytes)} (${(frac * 100).toInt()}%)",
+                                stringResource(R.string.fmt_of_percent, gbText(chosen.received), gbText(chosen.bytes), (frac * 100).toInt()),
                                 style = FigureStyle, color = tokens.muted,
                             )
-                            Text("What is already here stays; it goes on from there.", fontSize = 13.sp, color = tokens.muted)
-                            failure?.let { Text("The download stopped. Check the connection and the free space, then resume: $it", fontSize = 13.sp, color = tokens.err) }
+                            Text(stringResource(R.string.what_already_here_stays), fontSize = 13.sp, color = tokens.muted)
+                            failure?.let { Text(stringResource(R.string.fmt_download_stopped, it), fontSize = 13.sp, color = tokens.err) }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Button(shape = Corner, colors = primaryButtonColors(), enabled = !busy && engine.serverUp, onClick = { download(chosen) }) {
-                                    Text(resumeLabel(chosen.received, chosen.bytes))
+                                    Text(resumeText(chosen.received, chosen.bytes))
                                 }
-                                OutlinedButton(shape = Corner, onClick = { repick = true }) { Text("Pick another model") }
+                                OutlinedButton(shape = Corner, onClick = { repick = true }) { Text(stringResource(R.string.pick_another_model)) }
                             }
                         }
                         step == 2 -> {
-                            SheetHeading("Downloading ${chosen.title}")
+                            SheetHeading(stringResource(R.string.fmt_downloading, chosen.title))
                             val got = dl?.downloadedBytes ?: chosen.received
                             val frac = if (total > 0) (got.toFloat() / total).coerceIn(0f, 1f) else 0f
                             LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(Corner), trackColor = tokens.surface2)
                             Text(
-                                "${gbLabel(got)} of ${gbLabel(total)} (${(frac * 100).toInt()}%)",
+                                stringResource(R.string.fmt_of_percent, gbText(got), gbText(total), (frac * 100).toInt()),
                                 style = FigureStyle, color = tokens.muted,
                             )
                             if (left != null) {
                                 Row {
-                                    Text("${Eta.humanDuration(left)} left", fontWeight = FontWeight.Bold)
-                                    speed?.takeIf { it > 0 }?.let { Text(" · ${rateLabel(it)}/s", color = tokens.muted) }
+                                    Text(stringResource(R.string.fmt_left, Eta.humanDuration(left, words)), fontWeight = FontWeight.Bold)
+                                    speed?.takeIf { it > 0 }?.let { Text(" " + stringResource(R.string.fmt_per_second, rateLabel(it)), color = tokens.muted) }
                                 }
                             } else {
-                                Text("Measuring the speed…", color = tokens.muted)
+                                Text(stringResource(R.string.measuring_speed), color = tokens.muted)
                             }
-                            Text("You can use the phone meanwhile; the model loads by itself when the download ends.", fontSize = 13.sp, color = tokens.muted)
+                            Text(stringResource(R.string.can_use_phone_meanwhile), fontSize = 13.sp, color = tokens.muted)
                             OutlinedButton(shape = Corner, onClick = {
                                 scope.launch {
                                     withContext(Dispatchers.IO) { ModelDownloader.cancelEntry(context, chosen) }
                                     Engine.refreshModels() // the kept .part turns the step back into Resume
                                 }
-                            }) { Text("Pause") }
+                            }) { Text(stringResource(R.string.pause)) }
                         }
                         else -> {
-                            SheetHeading("Getting ${chosen.title} ready")
-                            Text("The engine measures this phone once, then loads the model. The conversation opens by itself.", color = tokens.muted)
+                            SheetHeading(stringResource(R.string.fmt_getting_ready, chosen.title))
+                            Text(stringResource(R.string.engine_measures_phone_once), color = tokens.muted)
                             if (actionError.isNotEmpty()) {
                                 Text(actionError, color = tokens.err, fontSize = 13.sp)
-                                Button(shape = Corner, colors = primaryButtonColors(), onClick = { actionError = ""; start() }) { Text("Try again") }
+                                Button(shape = Corner, colors = primaryButtonColors(), onClick = { actionError = ""; start() }) { Text(stringResource(R.string.try_again)) }
                             } else if (engine.ready && !started) {
                                 // Loaded from elsewhere (Models) meanwhile: nothing left to wait for.
-                                Button(shape = Corner, colors = primaryButtonColors(), onClick = { Chat.newConversation(); onOpenChat() }) { Text("Go to Chat") }
+                                Button(shape = Corner, colors = primaryButtonColors(), onClick = { Chat.newConversation(); onOpenChat() }) { Text(stringResource(R.string.go_chat)) }
                             } else {
                                 SkeletonLine()
                             }
@@ -286,7 +291,7 @@ fun SetupScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit, onOpenMod
                     }
                     if (actionError.isNotEmpty() && step != 3) Text(actionError, color = tokens.err, fontSize = 13.sp)
                     importing?.let { f ->
-                        Text("Importing…", fontSize = 13.sp)
+                        Text(stringResource(R.string.importing), fontSize = 13.sp)
                         if (f >= 0f) LinearProgressIndicator(progress = { f }, modifier = Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
                 }
@@ -295,10 +300,10 @@ fun SetupScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit, onOpenMod
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 // The pick step offers these two itself, as buttons.
                 if (step != 1 || chosen == null) {
-                    TextButton(onClick = { picker.launch(arrayOf("*/*")) }) { Text("Already have a gguf file? Pick it on the phone", fontSize = 13.sp, textAlign = TextAlign.Center) }
-                    TextButton(onClick = onOpenModels) { Text("More models, or one from Hugging Face", fontSize = 13.sp) }
+                    TextButton(onClick = { picker.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.already_have_gguf_file), fontSize = 13.sp, textAlign = TextAlign.Center) }
+                    TextButton(onClick = onOpenModels) { Text(stringResource(R.string.more_models_or_one), fontSize = 13.sp) }
                 }
-                TextButton(onClick = onOpenChat) { Text("Skip for now", fontSize = 13.sp) }
+                TextButton(onClick = onOpenChat) { Text(stringResource(R.string.skip_now), fontSize = 13.sp) }
             }
         }
     }
@@ -319,14 +324,14 @@ private fun Head(ramMib: Long, threads: Int, gpus: List<String>) {
             }
         }
         Spacer(Modifier.height(4.dp))
-        Text("A private AI on this phone", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.private_ai_phone), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Text(
-            "Big models run here, and nothing you write leaves this phone. Setting up is one download.",
+            stringResource(R.string.setup_promise),
             style = MaterialTheme.typography.bodyLarge, color = tokens.muted, textAlign = TextAlign.Center,
         )
         val facts = buildList {
-            if (ramMib > 0) add("${Math.round(ramMib / 1024.0)} GiB of memory")
-            if (threads > 0) add("$threads processor threads")
+            if (ramMib > 0) add(stringResource(R.string.fmt_gib_memory, Math.round(ramMib / 1024.0)))
+            if (threads > 0) add(stringResource(R.string.fmt_cpu_threads, threads))
             addAll(gpus)
         }
         if (facts.isNotEmpty()) Text(facts.joinToString(" · "), fontSize = 13.sp, color = tokens.muted, textAlign = TextAlign.Center)
@@ -336,7 +341,11 @@ private fun Head(ramMib: Long, threads: Int, gpus: List<String>) {
 /** "1 Pick a model · 2 Download · 3 Start": the current number in ink, done ones a green check, later ones outlined. */
 @Composable
 private fun StepsIndicator(step: Int) {
-    val names = listOf("Pick a model", "Download", "Start")
+    val names = listOf(
+        stringResource(R.string.pick_a_model_title),
+        stringResource(R.string.download),
+        stringResource(R.string.step_start),
+    )
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         names.forEachIndexed { i, name ->
             val n = i + 1
@@ -352,7 +361,7 @@ private fun StepsIndicator(step: Int) {
                     },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (done) Icon(Icons.Filled.Check, contentDescription = "done", tint = tokens.ok, modifier = Modifier.size(14.dp))
+                    if (done) Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.choice_done), tint = tokens.ok, modifier = Modifier.size(14.dp))
                     else Text("$n", fontSize = 12.sp, fontWeight = LabelWeight, color = if (now) tokens.onPrimary else tokens.muted)
                 }
                 Text(name, fontSize = 14.sp, fontWeight = LabelWeight, color = if (now) tokens.text else tokens.muted)
@@ -380,7 +389,7 @@ private fun ChoiceCard(title: String, size: String, checked: CheckState.Done?, s
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, fontWeight = FontWeight.Bold)
             Text(size, fontSize = 13.sp, color = tokens.muted)
-            checked?.let { Text("Checked", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = toneColor(checkTone(it))) }
+            checked?.let { Text(stringResource(R.string.checked), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = toneColor(checkTone(it))) }
         }
     }
 }
@@ -394,18 +403,18 @@ private fun CheckPanel(title: String, check: CheckState?) {
             when (check) {
                 null, CheckState.Pending -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                    Text("Checking $title on this phone…", fontSize = 14.sp, color = tokens.muted)
+                    Text(stringResource(R.string.fmt_checking_here, title), fontSize = 14.sp, color = tokens.muted)
                 }
                 is CheckState.Failed -> {
-                    Text("Could not check $title from here. It can still be downloaded.", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.fmt_check_failed_here, title), fontWeight = FontWeight.SemiBold)
                     if (check.why.isNotEmpty()) Text(check.why, fontSize = 13.sp, color = tokens.muted)
                 }
                 is CheckState.Done -> {
                     val c = check.check
                     val tone = checkTone(check)
-                    Text("$title: ${c.sentence}", fontWeight = FontWeight.SemiBold, color = if (tone == Tone.NONE) Color.Unspecified else toneColor(tone))
+                    Text(stringResource(R.string.fmt_title_sentence, title, c.sentence), fontWeight = FontWeight.SemiBold, color = if (tone == Tone.NONE) Color.Unspecified else toneColor(tone))
                     if (c.disk.isNotEmpty()) Text(c.disk, fontSize = 13.sp, color = if (c.downloadable) tokens.muted else tokens.err)
-                    TextButton(onClick = { how = !how }, contentPadding = PaddingValues(0.dp)) { Text("How it was checked", fontSize = 13.sp) }
+                    TextButton(onClick = { how = !how }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.how_was_checked), fontSize = 13.sp) }
                     if (how) {
                         if (c.headline.isNotEmpty()) Text(c.headline, fontSize = 13.sp)
                         if (c.memory.isNotEmpty()) Text(c.memory, fontSize = 13.sp, color = tokens.muted)

@@ -9,7 +9,8 @@ import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import io.bigmoeonedge.app.engine.DOWNLOAD_NETWORK_DENIED
+import io.bigmoeonedge.app.R
+import io.bigmoeonedge.app.chat.asText
 import io.bigmoeonedge.app.engine.isNetworkDenied
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -35,11 +36,11 @@ import java.security.MessageDigest
 class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        val url = inputData.getString(KEY_URL) ?: return@withContext fail("missing URL")
-        val name = inputData.getString(KEY_NAME) ?: return@withContext fail("missing filename")
+        val url = inputData.getString(KEY_URL) ?: return@withContext fail(applicationContext.getString(R.string.download_missing_url))
+        val name = inputData.getString(KEY_NAME) ?: return@withContext fail(applicationContext.getString(R.string.download_missing_name))
         val expected = inputData.getLong(KEY_EXPECTED, -1L)
         val sha256 = inputData.getString(KEY_SHA256).orEmpty()
-        if (!isPlainFileName(name)) return@withContext fail("'$name' is not a plain file name")
+        if (!isPlainFileName(name)) return@withContext fail(applicationContext.getString(R.string.fmt_download_bad_name, name))
 
         val dir = ModelManager.internalModelsDir(applicationContext)
         val finalFile = File(dir, name)
@@ -49,7 +50,7 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         // usableSpace already accounts for the bytes on disk in .part, so check the remainder. The
         // .part stays: freeing space and pressing Resume continues it.
         if (expected > 0) {
-            freeSpaceRefusal(bytesStillNeeded(expected, part.length()), dir.usableSpace)?.let {
+            freeSpaceRefusal(bytesStillNeeded(expected, part.length()), dir.usableSpace, applicationContext.asText())?.let {
                 return@withContext fail(it)
             }
         }
@@ -65,31 +66,30 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
             }
             if (total >= 0 && part.length() != total) {
                 // Server closed early: keep the .part so the next run's Range request resumes it.
-                return@withContext retryOrFail("download interrupted at ${part.length() shr 20} MiB")
+                return@withContext retryOrFail(applicationContext.getString(R.string.fmt_download_interrupted, part.length() shr 20))
             }
             if (sha256.isNotEmpty()) {
-                setForegroundAsync(foregroundInfo(name, part.length(), expected, "Checking model"))
+                setForegroundAsync(foregroundInfo(name, part.length(), expected, applicationContext.getString(R.string.download_checking_model)))
                 val actual = sha256Of(part)
                 if (actual != sha256) {
                     // Resuming would only reproduce the same bytes: the part goes, and a retry starts over.
                     part.delete()
                     return@withContext fail(
-                        "the file's SHA-256 is ${actual.take(12)}..., the catalog names ${sha256.take(12)}...: " +
-                            "it is not the file the catalog lists; the download is deleted"
+                        applicationContext.getString(R.string.fmt_download_checksum, actual.take(12), sha256.take(12))
                     )
                 }
             }
-            if (!part.renameTo(finalFile)) return@withContext fail("could not finalize the download")
+            if (!part.renameTo(finalFile)) return@withContext fail(applicationContext.getString(R.string.download_error_finalize))
             Result.success()
         } catch (c: CancellationException) {
             throw c // cancellation — the .part stays, and the row offers Resume and Delete partial download
         } catch (t: Throwable) {
             // Denied, not failing: no back-off brings the network back, so say where the switch is.
-            if (isNetworkDenied(t)) return@withContext fail(DOWNLOAD_NETWORK_DENIED)
+            if (isNetworkDenied(t)) return@withContext fail(applicationContext.getString(R.string.download_network_denied))
             // The host said no (a link to nothing, a token it wants): asking again cannot change it.
-            if (t is HttpRefused) return@withContext fail(t.message ?: "refused")
+            if (t is HttpRefused) return@withContext fail(t.message ?: applicationContext.getString(R.string.download_refused))
             // Transient network error: keep the .part and let WorkManager back off and resume.
-            retryOrFail(t.message ?: "network error")
+            retryOrFail(t.message ?: applicationContext.getString(R.string.download_network_error))
         }
     }
 
@@ -105,7 +105,7 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
                 HttpURLConnection.HTTP_PARTIAL -> { /* 206: server honored the resume */ }
                 HttpURLConnection.HTTP_OK -> from = 0L // 200: no resume, start the .part over
                 416 -> return part.length() // range not satisfiable: .part is already the whole file
-                else -> throw httpRefusal(code)?.let(::HttpRefused) ?: java.io.IOException("server returned HTTP $code")
+                else -> throw httpRefusal(code, applicationContext.asText())?.let(::HttpRefused) ?: java.io.IOException(applicationContext.getString(R.string.fmt_server_http, code))
             }
             // Total = bytes already on disk + what this response will deliver.
             val remaining = conn.contentLengthLong
@@ -163,7 +163,7 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
                 301, 302, 303, 307, 308 -> {
                     val loc = conn.getHeaderField("Location")
                     conn.disconnect()
-                    if (loc.isNullOrBlank() || ++hops > 5) throw java.io.IOException("too many redirects")
+                    if (loc.isNullOrBlank() || ++hops > 5) throw java.io.IOException(applicationContext.getString(R.string.download_too_many_redirects))
                     url = URL(URL(url), loc).toString() // resolve a possibly-relative Location
                 }
                 else -> return conn
@@ -195,18 +195,20 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         name: String,
         done: Long,
         total: Long,
-        title: String = "Downloading model",
+        title: String = applicationContext.getString(R.string.download_notif_title),
     ): ForegroundInfo {
+        val words = applicationContext.asText()
         val frac = if (total > 0) done.toFloat() / total else -1f
         val nm = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Model downloads", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL, applicationContext.getString(R.string.download_notif_channel), NotificationManager.IMPORTANCE_LOW)
         )
         val notif: Notification = Notification.Builder(applicationContext, CHANNEL)
             .setContentTitle(title)
-            .setContentText(if (total > 0) "$name · ${gbLabel(done)} of ${gbLabel(total)}" else name)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentText(if (total > 0) applicationContext.getString(R.string.download_notif_progress, name, gbLabel(done, words), gbLabel(total, words)) else name)
+            .setSmallIcon(R.drawable.ic_stat_download)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
             .setProgress(100, (frac * 100).toInt().coerceIn(0, 100), frac < 0f)
             .build()
         return ForegroundInfo(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)

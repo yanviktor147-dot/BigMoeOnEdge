@@ -10,8 +10,8 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.system.Os
 import android.util.Log
+import io.bigmoeonedge.app.R
 import io.bigmoeonedge.app.data.AppPrefs
-import io.bigmoeonedge.app.data.EngineLog
 import io.bigmoeonedge.app.data.ModelManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +61,9 @@ class ServerProcess(private val ctx: Context) {
     ) {
         val nativeDir = ctx.applicationInfo.nativeLibraryDir
         val dataDir = dataDir(ctx)
+        // The project's skills, into the directory the server reads them from: nothing else in an
+        // APK can stand where the server's bundled skills sit (beside its executable).
+        stageSkills(ctx)
         // An earlier run's file would name a port that may be another program's by now.
         val portFile = ListenPort.file(ctx).apply { delete() }
         val argv = mutableListOf(
@@ -72,11 +75,19 @@ class ServerProcess(private val ctx: Context) {
             "--models-dir", ModelManager.internalModelsDir(ctx).absolutePath,
             "--catalog", stageCatalog(ctx).absolutePath,
             "--api-key-file", writeKeyFile(ctx, apiKey).absolutePath,
-            // A phone is a chat client: its conversations are plain chat, the agent is the
-            // desktop's (docs/agent.md).
-            "--chat-only",
+            // The agent is on: a conversation given a workspace runs tools in it, and the person
+            // approves each change (docs/agent.md). Without a workspace a conversation is plain chat,
+            // so nothing is offered that has nowhere to work.
         )
         if (port > 0) argv += listOf("--port", port.toString())
+        // What the tools may see. Below R the question does not arise: reading shared storage is a
+        // permission granted at install, and every folder listing is complete. From R the person
+        // grants "All files access" in Settings, and until they do the system hides from a listing
+        // every file this app did not create - so the engine is told, and says so when a search
+        // finds nothing, instead of the model reporting an empty folder (agent_tools.h).
+        val allFiles = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R ||
+            android.os.Environment.isExternalStorageManager()
+        argv += listOf("--storage-scope", if (allFiles) "full" else "scoped")
         // The other places a model can sit: the server lists what they hold and loads it in place.
         for (d in ModelManager.scanDirs(ctx)) argv += listOf("--scan-dir", d.absolutePath)
 
@@ -100,7 +111,6 @@ class ServerProcess(private val ctx: Context) {
         val p = pb.start()
         process = p
         errTail.setLength(0)
-        val log = EngineLog.open(ctx)
         thread(name = "bmoe-server-err") {
             try {
                 BufferedReader(InputStreamReader(p.errorStream)).forEachLine { line ->
@@ -108,12 +118,10 @@ class ServerProcess(private val ctx: Context) {
                         errTail.append(line).append('\n')
                         if (errTail.length > 6000) errTail.delete(0, errTail.length - 4000)
                     }
-                    log?.let { w -> runCatching { w.write(line); w.write("\n"); w.flush() } }
                 }
             } catch (_: Throwable) {
                 // the stream closes with the process
             }
-            runCatching { log?.close() }
         }
         // The port, once the server has bound it: before its slow start-up (the compute backends),
         // so the app connects and waits in the listen queue rather than guess. Given up when the
@@ -176,6 +184,31 @@ class ServerProcess(private val ctx: Context) {
         }
 
         /**
+         * The project's skills, shipped in the APK as assets, unpacked into the directory the
+         * server reads a person's skills from (`<data-dir>/skills`, server/http_server.cpp).
+         * The server's "bundled" skills live beside its executable and an APK has no such
+         * directory, so without this a phone would have no skills at all. Unpacked on every
+         * start, so an app update brings the new text.
+         */
+        fun stageSkills(ctx: Context) {
+            val root = File(dataDir(ctx), "skills").apply { mkdirs() }
+            fun copy(from: String, into: File) {
+                // A directory lists its children; a file (or a missing path) lists none.
+                val children = runCatching { ctx.assets.list(from) }.getOrNull().orEmpty()
+                if (children.isEmpty()) {
+                    runCatching {
+                        into.parentFile?.mkdirs()
+                        ctx.assets.open(from).use { src ->
+                            into.outputStream().use { dst -> src.copyTo(dst) }
+                        }
+                    }
+                    return
+                }
+                for (name in children) copy("$from/$name", File(into, name))
+            }
+            copy("skills", root)
+        }
+        /**
          * The key, in a file of the app's private storage that only its owner may read or write
          * (0600), made so before the key is written, and kept out of backups. Rewritten every launch.
          */
@@ -223,7 +256,7 @@ class EngineService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_RESTART -> {
-                startForeground(NOTIF_ID, notification("Restarting the engine…"))
+                startForeground(NOTIF_ID, notification(getString(R.string.engine_notif_restarting)))
                 Engine.serverStopping()
                 lifecycle {
                     stopServer()
@@ -232,7 +265,7 @@ class EngineService : Service() {
                 if (watcher == null) watcher = scope.launch { follow() }
             }
             else -> {
-                startForeground(NOTIF_ID, notification("Starting the engine…"))
+                startForeground(NOTIF_ID, notification(getString(R.string.engine_notif_starting)))
                 lifecycle { startServer() }
                 if (watcher == null) watcher = scope.launch { follow() }
             }
@@ -274,15 +307,17 @@ class EngineService : Service() {
         Engine.state.map { Triple(it.serverUp, it.info?.state, it.info?.generating == true) }
             .distinctUntilChanged()
             .collect { (up, state, generating) ->
-                val text = when {
-                    !up -> "Engine not running"
-                    generating -> "Generating…"
-                    state == "planning" -> "Measuring the phone…"
-                    state == "loading" -> "Loading model…"
-                    state == "ready" -> "Model ready"
-                    state == "error" -> "Engine error"
-                    else -> "Engine ready"
-                }
+                val text = getString(
+                    when {
+                        !up -> R.string.engine_state_not_running
+                        generating -> R.string.engine_state_generating
+                        state == "planning" -> R.string.engine_state_measuring
+                        state == "loading" -> R.string.engine_state_loading
+                        state == "ready" -> R.string.engine_state_ready_model
+                        state == "error" -> R.string.engine_state_error
+                        else -> R.string.engine_state_ready
+                    },
+                )
                 runCatching { notify(text) }
                 if (generating) acquireWake() else releaseWake()
             }
@@ -325,12 +360,19 @@ class EngineService : Service() {
 
     private fun notification(text: String): Notification {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Engine", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.engine_notif_channel), NotificationManager.IMPORTANCE_LOW))
+        // The small icon is the engine's own, not the framework's download arrow: that arrow is the
+        // download's, and a foreground service that never stops was wearing it for the whole time
+        // the app was alive, so a finished download still looked like it was running (#1001).
         return Notification.Builder(this, CHANNEL)
-            .setContentTitle("BigMoeOnEdge")
+            .setContentTitle(getString(R.string.app_name))
             .setContentText(text)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(R.drawable.ic_stat_engine)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            // setSilent() lives on NotificationCompat.Builder only; the framework Builder has no
+            // such method, and the IMPORTANCE_LOW channel already keeps the notification quiet.
             .build()
     }
 

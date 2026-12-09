@@ -1,0 +1,23 @@
+<!-- The engine's status bar icon. A status bar icon is drawn as an alpha mask, so it must be a
+     white silhouette on nothing: the framework's android.R.drawable.* are colour bitmaps and come
+     out as a smudge. A chip reads as "the engine is up" and leaves the download arrow to the
+     download it belongs to. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.8"
+        android:pathData="M6,6h12v12h-12z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.6"
+        android:pathData="M9,2.5v3.5M15,2.5v3.5M9,18v3.5M15,18v3.5M2.5,9h3.5M2.5,15h3.5M18,9h3.5M18,15h3.5" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M10.5,10.5h3v3h-3z" />
+</vector>

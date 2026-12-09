@@ -1,6 +1,9 @@
 package io.bigmoeonedge.app.engine
 
 import io.bigmoeonedge.app.chat.Chat
+import io.bigmoeonedge.app.chat.Text
+import io.bigmoeonedge.app.chat.asText
+import io.bigmoeonedge.app.R
 
 import android.content.Context
 import android.os.SystemClock
@@ -145,8 +148,6 @@ data class PlanDecision(
     val brief: String = "",
     /** [value] as a person reads it ("4.6 GiB", "pinned in memory"). */
     val valueText: String = "",
-    /** Who computes what this setting decides in this plan, in its choices' words ("Where it runs"). */
-    val nowText: String = "",
 ) {
 
     companion object {
@@ -156,7 +157,6 @@ data class PlanDecision(
                 PlanDecision(
                     d.optString("knob"), d.optString("value"), d.optString("source"), d.optString("reason"),
                     d.optString("label"), d.optString("group"), d.optString("brief"), d.optString("value_text"),
-                    d.optString("now_text"),
                 )
             }
         }.orEmpty()
@@ -464,11 +464,15 @@ object Engine {
     // The client of the server this launch started, made once that server has said which port it
     // took: until then there is no client, so the key is never sent to a port the app only assumed.
     @Volatile private var client: Api? = null
-    private val api: Api get() = client ?: throw ConnectException("the engine is not listening yet")
+    private val api: Api get() = client
+        ?: throw ConnectException(words()?.get(R.string.err_no_engine) ?: "the engine is not listening yet")
     @Volatile private var connector: Job? = null
     @Volatile private var idleUnload: Job? = null
     @Volatile private var recorder: MetricsRecorder? = null
     @Volatile private var appContext: Context? = null
+
+    /** The app strings, for what the state says about the engine: unset until [attach]. */
+    internal fun words(): Text? = appContext?.asText()
 
     // Each start of the server is a launch with its own number; what a process reports about itself
     // (its exit) counts only while it is still the current launch. A stop moves the number on, so
@@ -551,7 +555,8 @@ object Engine {
         currentLaunch = launches.incrementAndGet()
         client = null
         recorder?.close()
-        _state.update { it.copy(serverUp = false, serverError = "The engine was stopped.", info = null, port = null) }
+        val w = words()
+        _state.update { it.copy(serverUp = false, serverError = w?.get(R.string.engine_stopped), info = null, port = null) }
     }
 
     /**
@@ -564,7 +569,9 @@ object Engine {
     internal fun serverExited(launch: Long, code: Int, stderrTail: String): Boolean {
         if (launch != currentLaunch) return false // a server already stopped or replaced
         recorder?.close()
-        val why = if (code == 0) "The engine stopped." else "The engine process ended (exit $code)."
+        val w = words()
+        val why = (if (code == 0) w?.get(R.string.engine_stopped)
+            else w?.get(R.string.engine_process_ended, code)).orEmpty()
         val tail = stderrTail.trim().takeLast(1500)
         val now = SystemClock.elapsedRealtime()
         val again = code != 0 && serving && (lastCrashRestart == 0L || now - lastCrashRestart > CRASH_RESTART_GAP_MS)
@@ -574,7 +581,7 @@ object Engine {
                 serverUp = false,
                 serverError = if (tail.isEmpty()) why else "$why\n$tail",
                 info = null,
-                crashNote = if (again) "The engine stopped unexpectedly (exit $code) and was started again." else it.crashNote,
+                crashNote = if (again) w?.get(R.string.engine_crash_restarted, code) else it.crashNote,
             )
         }
         return again
@@ -600,13 +607,13 @@ object Engine {
                     // The server holds its port alone and wrote it once bound, so this is not
                     // expected; a conversation is still not handed to it.
                     if (a === client) {
+                        // The port that answers is the one this launch said it listens on.
+                        val port = _state.value.port ?: 0
                         _state.update {
                             it.copy(
                                 serverUp = false,
                                 info = null,
-                                serverError = "Port ${it.port} answers as a server this app did not start, so the " +
-                                    "engine is not used there. Start the engine again; if it persists, choose " +
-                                    "another port under Serve on the network.",
+                                serverError = words()?.get(R.string.engine_foreign_port, port),
                             )
                         }
                     }
@@ -648,12 +655,12 @@ object Engine {
                 if (isNetworkDenied(t)) {
                     // The raw "socket failed: EPERM" says nothing a person can act on, and a retry
                     // cannot succeed until the switch is turned back on: keep polling, slowly.
-                    _state.update { it.copy(serverError = NETWORK_DENIED, networkDenied = true) }
+                    _state.update { it.copy(serverError = words()?.get(R.string.network_denied), networkDenied = true) }
                     backoffMs = 5_000L
                 } else {
                     // Anything else (a key, a policy, a broken stream) is what a person needs to read.
                     val why = t.message?.takeIf { it.isNotBlank() } ?: t.javaClass.simpleName
-                    _state.update { it.copy(serverError = "Engine not reachable: $why", networkDenied = false) }
+                    _state.update { it.copy(serverError = words()?.get(R.string.engine_not_reachable, why), networkDenied = false) }
                 }
             }
             if (_state.value.serverUp) _state.update { it.copy(serverUp = false) }
@@ -664,7 +671,10 @@ object Engine {
 
     /** What does not travel on the stream: the parameter table, the config and the models. */
     private suspend fun refreshStatic() {
-        catching { ParamSpec.parse(api.params()) }.onSuccess { p -> _state.update { it.copy(params = p) } }
+        // The table is the engine's, its words are ours (ParamWords): laid over here, once, so every
+        // screen and the CSV export read the same rows in the device's language.
+        catching { ParamWords.all(ParamSpec.parse(api.params()), words()) }
+            .onSuccess { p -> _state.update { it.copy(params = p) } }
         catching { ConfigState.of(api.config()) }.onSuccess { c -> _state.update { it.copy(config = c) } }
         refreshModels()
         refreshPlan()
@@ -779,7 +789,7 @@ object Engine {
         scope.launch {
             catching { PlanResult.of(api.plan(measure = false)) }
                 .onSuccess { p -> _state.update { it.copy(plan = p, planError = "") } }
-                .onFailure { e -> _state.update { it.copy(planError = e.message ?: "no plan") } }
+                .onFailure { e -> _state.update { it.copy(planError = e.message ?: words()?.get(R.string.err_no_plan) ?: "no plan") } }
         }
     }
 
@@ -790,7 +800,7 @@ object Engine {
         scope.launch {
             catching { PlanResult.of(api.plan(measure = true)) }
                 .onSuccess { p -> _state.update { it.copy(plan = p, planError = "") } }
-                .onFailure { e -> _state.update { it.copy(planError = e.message ?: "no plan") } }
+                .onFailure { e -> _state.update { it.copy(planError = e.message ?: words()?.get(R.string.err_no_plan) ?: "no plan") } }
             _state.update { it.copy(measuring = false) }
         }
     }
@@ -831,7 +841,8 @@ object Engine {
         catching {
             val id = api.addUrl(url.trim()).getString("id")
             refreshModels()
-            _state.value.models?.catalog?.firstOrNull { it.id == id } ?: error("the server made entry $id but does not list it")
+            _state.value.models?.catalog?.firstOrNull { it.id == id }
+                ?: error(words()?.get(R.string.err_entry_missing, id) ?: "the server made entry $id but does not list it")
         }
     }
 

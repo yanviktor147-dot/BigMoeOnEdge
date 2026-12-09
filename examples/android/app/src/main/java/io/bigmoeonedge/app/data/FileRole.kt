@@ -1,5 +1,8 @@
 package io.bigmoeonedge.app.data
 
+import androidx.annotation.StringRes
+import io.bigmoeonedge.app.R
+
 /**
  * What a gguf file is for, as the server reports it (`role`, docs/server-api.md, "Models"): a model
  * to chat with, or a companion file that only goes with one. The server decides, from the header on
@@ -10,11 +13,12 @@ object FileRole {
     /** True for a file the server says is not a model to load. "" (an unreadable header) is not known to be one. */
     fun isCompanion(role: String): Boolean = role.isNotEmpty() && role != "model"
 
-    fun label(role: String): String = when (role) {
-        "projector" -> "projector"
-        "draft" -> "draft head"
-        "model" -> "model"
-        else -> "not a model"
+    @StringRes
+    fun labelRes(role: String): Int = when (role) {
+        "projector" -> R.string.role_projector
+        "draft" -> R.string.role_draft
+        "model" -> R.string.role_model
+        else -> R.string.role_not_a_model
     }
 
     /** The models first, the companion files after them, each in the order given. */

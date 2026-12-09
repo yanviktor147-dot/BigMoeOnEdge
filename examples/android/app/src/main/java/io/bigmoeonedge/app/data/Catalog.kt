@@ -1,5 +1,7 @@
 package io.bigmoeonedge.app.data
 
+import io.bigmoeonedge.app.R
+import io.bigmoeonedge.app.chat.Text
 import org.json.JSONObject
 import java.util.Locale
 
@@ -83,14 +85,14 @@ data class CatalogEntry(
  * How this app writes a size: decimal GB, one decimal, the unit the model repositories quote.
  * Quoting a model as 17.0 GB and then refusing it for "15 GiB" reads as a bug though both are true.
  */
-fun gbLabel(bytes: Long): String = String.format(Locale.US, "%.1f GB", bytes.toDouble() / 1_000_000_000L)
+fun gbLabel(bytes: Long, text: Text): String = text.get(R.string.gb_unit, bytes.toDouble() / 1_000_000_000L)
 
 /**
  * A catalog row's action when part of it is already on disk, worded as the web UI words it, so the
  * same stopped download reads the same on the phone and on the desktop.
  */
-fun resumeLabel(received: Long, total: Long): String =
-    String.format(Locale.US, "Resume (%.1f of %s)", received.toDouble() / 1_000_000_000L, gbLabel(total))
+fun resumeLabel(received: Long, total: Long, text: Text): String =
+    text.get(R.string.fmt_resume_label, received.toDouble() / 1_000_000_000L, gbLabel(total, text))
 
 /**
  * Bytes a download still needs on disk: what the file will hold, less what its `.part` already
@@ -104,9 +106,9 @@ fun bytesStillNeeded(expected: Long, onDisk: Long): Long = (expected - onDisk).c
  * host's definite answer (no such file, a token it wants), except a timeout (408) and a rate limit
  * (429), which pass; a 5xx and anything else are the line or the host failing for now.
  */
-fun httpRefusal(code: Int): String? =
-    if (code in 400..499 && code != 408 && code != 429) "the host answered HTTP $code: the link names no file it will serve" else null
+fun httpRefusal(code: Int, text: Text): String? =
+    if (code in 400..499 && code != 408 && code != 429) text.get(R.string.fmt_http_refusal, code) else null
 
 /** Why a download needing [needed] more bytes cannot start with [free] available, or null when it fits. */
-fun freeSpaceRefusal(needed: Long, free: Long): String? =
-    if (needed > free) "needs ${gbLabel(needed)} more, only ${gbLabel(free)} free" else null
+fun freeSpaceRefusal(needed: Long, free: Long, text: Text): String? =
+    if (needed > free) text.get(R.string.fmt_free_space_refusal, gbLabel(needed, text), gbLabel(free, text)) else null

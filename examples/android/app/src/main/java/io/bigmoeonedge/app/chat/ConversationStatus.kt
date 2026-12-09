@@ -1,11 +1,13 @@
 package io.bigmoeonedge.app.chat
 
+import androidx.annotation.StringRes
+
 /**
  * The words of an empty conversation's welcome: what the engine is doing, so a person never needs a
  * figure to know whether it is ready, loading or stuck. The same rules as the web UI's welcome chip
  * (ui/src/components/ChipBuddy.svelte) and the iPhone app's (StatusWords); the words are [Words]'.
  */
-data class ConversationStatus(val text: String, val mood: Mood) {
+data class ConversationStatus(@StringRes val text: Int, val mood: Mood) {
     /** How the logo beside the words looks: still, breathing while working, warned, or dimmed. */
     enum class Mood { IDLE, BUSY, ALERT, SLEEP }
 

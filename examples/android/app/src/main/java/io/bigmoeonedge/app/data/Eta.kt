@@ -1,5 +1,7 @@
 package io.bigmoeonedge.app.data
 
+import io.bigmoeonedge.app.R
+import io.bigmoeonedge.app.chat.Text
 import kotlin.math.roundToLong
 
 /**
@@ -35,13 +37,13 @@ object Eta {
         return maxOf(0.0, (total - last.received) / r)
     }
 
-    /** "about 12 min", "about 1 h 20 min", "less than a minute": a person's rounding. */
-    fun humanDuration(s: Double): String {
-        if (s < 60) return "less than a minute"
+    /** "about 12 min", "about 1 h 20 min", "less than a minute": a person's rounding, in their words. */
+    fun humanDuration(s: Double, text: Text): String {
+        if (s < 60) return text.get(R.string.eta_less_than_a_minute)
         val min = (s / 60).roundToLong()
-        if (min < 60) return "about $min min"
+        if (min < 60) return text.get(R.string.eta_minutes, min.toInt())
         val h = min / 60
         val m = min % 60
-        return if (m > 0) "about $h h $m min" else "about $h h"
+        return if (m > 0) text.get(R.string.eta_hours_minutes, h.toInt(), m.toInt()) else text.get(R.string.eta_hours, h.toInt())
     }
 }

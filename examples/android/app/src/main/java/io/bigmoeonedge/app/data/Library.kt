@@ -1,5 +1,7 @@
 package io.bigmoeonedge.app.data
 
+import io.bigmoeonedge.app.R
+import io.bigmoeonedge.app.chat.Text
 import io.bigmoeonedge.app.engine.LocalModel
 import io.bigmoeonedge.app.engine.ModelsList
 
@@ -10,20 +12,32 @@ import io.bigmoeonedge.app.engine.ModelsList
  * model, size or architecture is named here. Same rules as the web UI (ui/src/lib/library.ts),
  * with the downloads the app's rather than the server's.
  */
-enum class RowState(val label: String) {
+enum class RowState {
     /** In the catalog, nothing of it here yet: Download. */
-    AVAILABLE("Available"),
+    AVAILABLE,
     /** Its transfer runs: progress and Cancel. */
-    DOWNLOADING("Downloading"),
+    DOWNLOADING,
     /** A stopped download left partial files: Resume, or Delete partial. */
-    PARTIAL("Partly downloaded"),
+    PARTIAL,
     /** On the phone, ready to load. */
-    ON_DEVICE("On this device"),
+    ON_DEVICE,
     /** The model the engine has open: Reload, Unload, Go to Chat. */
-    LOADED("Loaded"),
+    LOADED,
     /** A split set with shards missing: not loadable; an entry's download fetches the rest. */
-    INCOMPLETE("Shards missing"),
+    INCOMPLETE,
 }
+
+/** The row's word, from the resources: each state names one, and the UI only resolves it. */
+fun RowState.label(text: Text): String = text.get(
+    when (this) {
+        RowState.AVAILABLE -> R.string.state_available
+        RowState.DOWNLOADING -> R.string.state_downloading
+        RowState.PARTIAL -> R.string.state_partial
+        RowState.ON_DEVICE -> R.string.state_on_device
+        RowState.LOADED -> R.string.state_loaded
+        RowState.INCOMPLETE -> R.string.state_incomplete
+    },
+)
 
 data class LibraryRow(
     /** Stable across refreshes: the local path, or the catalog id for an entry with nothing here. */
@@ -92,9 +106,10 @@ fun libraryRows(models: ModelsList, local: List<LocalModel>, downloading: Set<St
 /** The running downloads at a glance, for the status line: how many, and the share done where sizes are known. */
 data class DownloadSummary(val count: Int, val fraction: Double?) {
     /** "Downloading 42%", or "2 downloads 42%"; no share while no size is known. */
-    val text: String
-        get() = (if (count == 1) "Downloading" else "$count downloads") +
-            (fraction?.let { " ${(it * 100).toInt()}%" } ?: "")
+    fun text(text: Text): String {
+        val what = text.quan(R.plurals.downloads_running, count, count)
+        return what + (fraction?.let { " " + (it * 100).toInt() + "%" } ?: "")
+    }
 }
 
 /** Over [transfers], each (bytes received, bytes in all; 0 or less when unknown); null when none runs. */
@@ -139,8 +154,16 @@ fun fitTone(fit: String, mode: String = ""): Tone = when (fit) {
     else -> Tone.NONE
 }
 
-/** The four steps of a model from Hugging Face, and where the person is: what they have, not what they last pressed. */
-val HF_STEPS = listOf("Find", "Pick", "Check", "Download")
+/**
+ * The four steps of a model from Hugging Face, and where the person is: what they have, not what they
+ * last pressed. The words are the resources', read by whoever shows them ([androidx.compose.ui.res.stringResource]).
+ */
+val HF_STEPS: List<Int> = listOf(
+    R.string.hf_step_find,
+    R.string.hf_step_pick,
+    R.string.hf_step_check,
+    R.string.hf_step_download,
+)
 
 fun hfStep(listed: Boolean, chosen: Boolean, checked: Boolean, added: Boolean): Int = when {
     added || (checked && chosen) -> 3

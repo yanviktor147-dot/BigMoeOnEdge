@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.dp
 import io.bigmoeonedge.app.chat.ImageAttachments
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.res.stringResource
+import io.bigmoeonedge.app.R
 
 /** The thumbnails are small and a transcript scrolls past the same ones: a few dozen stay decoded. */
 private val thumbs = LruCache<String, Bitmap>(48)
@@ -48,7 +50,7 @@ fun ImageThumb(dataUrl: String, size: Dp, modifier: Modifier = Modifier) {
     }
     Surface(color = tokens.surface2, shape = Corner, modifier = modifier.size(size).clip(Corner)) {
         Box {
-            bitmap?.let { Image(it.asImageBitmap(), contentDescription = "Image", contentScale = ContentScale.Crop, modifier = Modifier.size(size)) }
+            bitmap?.let { Image(it.asImageBitmap(), contentDescription = stringResource(R.string.image), contentScale = ContentScale.Crop, modifier = Modifier.size(size)) }
         }
     }
 }

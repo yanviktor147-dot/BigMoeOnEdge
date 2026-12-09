@@ -30,13 +30,6 @@ fun isNetworkDenied(t: Throwable): Boolean {
     return false
 }
 
-/** What the status line says instead: the cause, and that being offline is not it. */
-const val NETWORK_DENIED = "This app has no network access, which the engine needs even offline."
-
-/** What a download failed with, for the same cause: the import works without the network. */
-const val DOWNLOAD_NETWORK_DENIED =
-    "this app has no network access: allow it in the app's settings, or import the file instead"
-
 /** The screen where a person gives the network back: this app's own page in the system settings. */
 fun openAppSettings(ctx: Context) {
     ctx.startActivity(
