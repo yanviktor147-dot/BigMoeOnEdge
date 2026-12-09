@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project aims to follow
 Semantic Versioning.
 
+## [0.53.1] - 2026-12-09
+### Added
+- Fork build: RU localization (values-ru) and agent tools kept on top of upstream 0.53.0.
+
 ## [0.53.0] - 2026-12-06
 
 ### Changed
