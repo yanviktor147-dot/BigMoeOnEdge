@@ -12,6 +12,7 @@ import android.system.Os
 import android.util.Log
 import io.bigmoeonedge.app.R
 import io.bigmoeonedge.app.data.AppPrefs
+import io.bigmoeonedge.app.data.EngineLog
 import io.bigmoeonedge.app.data.ModelManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -85,9 +86,6 @@ class ServerProcess(private val ctx: Context) {
         // grants "All files access" in Settings, and until they do the system hides from a listing
         // every file this app did not create - so the engine is told, and says so when a search
         // finds nothing, instead of the model reporting an empty folder (agent_tools.h).
-        val allFiles = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R ||
-            android.os.Environment.isExternalStorageManager()
-        argv += listOf("--storage-scope", if (allFiles) "full" else "scoped")
         // The other places a model can sit: the server lists what they hold and loads it in place.
         for (d in ModelManager.scanDirs(ctx)) argv += listOf("--scan-dir", d.absolutePath)
 
@@ -108,6 +106,7 @@ class ServerProcess(private val ctx: Context) {
         // present; where none reads it, it costs nothing.
         pb.environment()["ADSP_LIBRARY_PATH"] = nativeDir
         pb.directory(dataDir)
+        val log = EngineLog.open(ctx)
         val p = pb.start()
         process = p
         errTail.setLength(0)
@@ -118,10 +117,13 @@ class ServerProcess(private val ctx: Context) {
                         errTail.append(line).append('\n')
                         if (errTail.length > 6000) errTail.delete(0, errTail.length - 4000)
                     }
+                    log?.let { w -> runCatching { w.write(line); w.write("
+"); w.flush() } }
                 }
             } catch (_: Throwable) {
                 // the stream closes with the process
             }
+            runCatching { log?.close() }
         }
         // The port, once the server has bound it: before its slow start-up (the compute backends),
         // so the app connects and waits in the listen queue rather than guess. Given up when the
