@@ -118,6 +118,7 @@ class ServerProcess(private val ctx: Context) {
                         if (errTail.length > 6000) errTail.delete(0, errTail.length - 4000)
                     }
                     log?.let { w -> runCatching { w.write(line); w.write("\n"); w.flush() } }
+                }
             } catch (_: Throwable) {
                 // the stream closes with the process
             }
