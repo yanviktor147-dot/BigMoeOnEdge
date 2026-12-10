@@ -117,9 +117,7 @@ class ServerProcess(private val ctx: Context) {
                         errTail.append(line).append('\n')
                         if (errTail.length > 6000) errTail.delete(0, errTail.length - 4000)
                     }
-                    log?.let { w -> runCatching { w.write(line); w.write("
-"); w.flush() } }
-                }
+                    log?.let { w -> runCatching { w.write(line); w.write("\n"); w.flush() } }
             } catch (_: Throwable) {
                 // the stream closes with the process
             }
