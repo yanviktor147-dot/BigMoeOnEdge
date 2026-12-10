@@ -148,6 +148,8 @@ data class PlanDecision(
     val brief: String = "",
     /** [value] as a person reads it ("4.6 GiB", "pinned in memory"). */
     val valueText: String = "",
+    /** Who computes what this setting decides in this plan, in its choices' words ("Where it runs"). */
+    val nowText: String = "",
 ) {
 
     companion object {
@@ -157,6 +159,7 @@ data class PlanDecision(
                 PlanDecision(
                     d.optString("knob"), d.optString("value"), d.optString("source"), d.optString("reason"),
                     d.optString("label"), d.optString("group"), d.optString("brief"), d.optString("value_text"),
+                    d.optString("now_text"),
                 )
             }
         }.orEmpty()
