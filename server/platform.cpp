@@ -392,7 +392,12 @@ const char * os_name() {
 }
 
 bool can_run_commands() {
-#if defined(__ANDROID__) || (defined(__APPLE__) && TARGET_OS_IPHONE)
+    // Android runs commands like any Linux: bionic has fork/exec, /system/bin/sh is a shell, and the
+    // POSIX branch of run_command below was written to it (setpgid, /dev/null stdin, poll, a killed
+    // process group). It was refused for the reason iOS refuses - a sandbox that forbids exec - which
+    // is not the sandbox Android is: an app there may start a child of its own, and this app ships
+    // toybox's 400 applets next to it. iOS keeps the refusal.
+#if defined(__APPLE__) && TARGET_OS_IPHONE
     return false;
 #else
     return true;
