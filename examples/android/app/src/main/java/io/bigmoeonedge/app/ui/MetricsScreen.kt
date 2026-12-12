@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.bigmoeonedge.app.data.AppPrefs
+import io.bigmoeonedge.app.data.EngineLog
 import io.bigmoeonedge.app.data.Better
 import io.bigmoeonedge.app.data.ConfigGlossary
 import io.bigmoeonedge.app.data.Csv
@@ -182,6 +183,21 @@ private fun RecordSwitch() {
             stringResource(R.string.record_help),
             on,
         ) { v -> on = v; AppPrefs.setMetricsCsv(context, v) }
+        // Журнал движка хранится независимо от записи CSV: именно он остаётся, когда модель так
+        // и не загрузилась, ведь CSV до первой загрузки не существует.
+        val logs = remember { EngineLog.files(context) }
+        if (logs.isNotEmpty()) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.engine_log), fontSize = 15.sp)
+                    Text(
+                        stringResource(R.string.engine_log_help),
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                TextButton(shape = Corner, onClick = { EngineLog.share(context) }) { Text(stringResource(R.string.share)) }
+            }
+        }
     }
 }
 

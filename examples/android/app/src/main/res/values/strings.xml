@@ -76,6 +76,8 @@
     <string name="pick_column">pick a column</string>
     <string name="pick_at_least_one">pick at least one field</string>
     <string name="share">Share</string>
+    <string name="engine_log">Engine log</string>
+    <string name="engine_log_help">What the engine said during this start and the one before, to attach to a report.</string>
     <string name="these_two_files_share">These two files share no numeric column.</string>
     <string name="file_has_no_numeric">This file has no numeric columns to correlate.</string>
     <string name="direct_link_gguf_or">A direct link to a gguf, or a file already on the phone.</string>

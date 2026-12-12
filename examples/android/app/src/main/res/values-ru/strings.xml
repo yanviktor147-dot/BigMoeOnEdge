@@ -75,6 +75,8 @@
     <string name="pick_column">выберите столбец</string>
     <string name="pick_at_least_one">выберите хотя бы одно поле</string>
     <string name="share">Поделиться</string>
+    <string name="engine_log">Журнал движка</string>
+    <string name="engine_log_help">Что говорил движок при этом запуске и при предыдущем — чтобы приложить к отчёту.</string>
     <string name="these_two_files_share">В этих двух файлах нет общих числовых столбцов.</string>
     <string name="file_has_no_numeric">В этом файле нет числовых столбцов для корреляции.</string>
     <string name="direct_link_gguf_or">Прямая ссылка на gguf или файл, уже имеющийся на телефоне.</string>
