@@ -1,5 +1,7 @@
 package io.bigmoeonedge.app.data
 
+import io.bigmoeonedge.app.text.Words
+
 import org.json.JSONObject
 import java.util.Locale
 
@@ -178,13 +180,13 @@ fun modelKey(title: String): String = modelTitle(title).lowercase(Locale.ROOT).r
 
 /** How a model sits on this phone, as a word: from the server's code and figures only (ui/src/lib/modelCheck.ts). */
 fun fitWord(c: ModelCheck): String = when {
-    c.fit == "no_disk" -> "No room on disk"
-    c.fit == "not_a_model" -> "Not a model"
-    c.budget <= 0 || c.bytes <= 0 -> "Memory unknown"
-    c.fit == "will_not_fit" -> "Too large"
-    c.bytes <= c.budget -> "Fits in memory"
-    c.fit == "fits" -> "Part from storage"
-    else -> "Reads from storage"
+    c.fit == "no_disk" -> Words.t("advisor.fit.noDisk")
+    c.fit == "not_a_model" -> Words.t("advisor.fit.notModel")
+    c.budget <= 0 || c.bytes <= 0 -> Words.t("advisor.fit.unknown")
+    c.fit == "will_not_fit" -> Words.t("advisor.fit.tooLarge")
+    c.bytes <= c.budget -> Words.t("advisor.fit.whole")
+    c.fit == "fits" -> Words.t("advisor.fit.streams")
+    else -> Words.t("advisor.fit.reads")
 }
 
 /** A rate as the web UI writes it (ui/src/lib/plan.ts `rateText`): one decimal, two figures below 0.1. */
@@ -212,4 +214,5 @@ fun calibratedText(c: ModelCheck): String? {
         "so the plan's ${rateText(planned)} tok/s is scaled to match."
 }
 
-const val KEPT_TEXT = "From the last time this phone was measured: loading a model measures it again."
+/** The note under a kept model: Words.t cannot be called from a const initialiser. */
+val KEPT_TEXT: String get() = Words.t("advisor.kept")

@@ -1,5 +1,7 @@
 package io.bigmoeonedge.app.engine
 
+import io.bigmoeonedge.app.text.Words
+
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,7 +40,7 @@ object Decisions {
         if (!engine.ready) {
             _state.value = DecisionUi(
                 q, options, running = false,
-                error = if (engine.serverUp) "Load a model first, from Models." else "The engine is not running.",
+                error = if (engine.serverUp) "Load a model first, from Models." else Words.t("buddy.unreachable"),
                 errorCode = if (engine.serverUp) ApiException.CODE_NO_MODEL else "",
             )
             return

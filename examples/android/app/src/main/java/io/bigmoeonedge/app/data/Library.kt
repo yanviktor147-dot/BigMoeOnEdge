@@ -1,5 +1,7 @@
 package io.bigmoeonedge.app.data
 
+import io.bigmoeonedge.app.text.Words
+
 import io.bigmoeonedge.app.engine.LocalModel
 import io.bigmoeonedge.app.engine.ModelsList
 
@@ -12,17 +14,17 @@ import io.bigmoeonedge.app.engine.ModelsList
  */
 enum class RowState(val label: String) {
     /** In the catalog, nothing of it here yet: Download. */
-    AVAILABLE("Available"),
+    AVAILABLE(Words.t("models.state.available")),
     /** Its transfer runs: progress and Cancel. */
-    DOWNLOADING("Downloading"),
+    DOWNLOADING(Words.t("hf.downloading")),
     /** A stopped download left partial files: Resume, or Delete partial. */
-    PARTIAL("Partly downloaded"),
+    PARTIAL(Words.t("models.state.partial")),
     /** On the phone, ready to load. */
     ON_DEVICE("On this device"),
     /** The model the engine has open: Reload, Unload, Go to Chat. */
-    LOADED("Loaded"),
+    LOADED(Words.t("models.state.loaded")),
     /** A split set with shards missing: not loadable; an entry's download fetches the rest. */
-    INCOMPLETE("Shards missing"),
+    INCOMPLETE(Words.t("models.state.incomplete")),
 }
 
 data class LibraryRow(
@@ -93,7 +95,7 @@ fun libraryRows(models: ModelsList, local: List<LocalModel>, downloading: Set<St
 data class DownloadSummary(val count: Int, val fraction: Double?) {
     /** "Downloading 42%", or "2 downloads 42%"; no share while no size is known. */
     val text: String
-        get() = (if (count == 1) "Downloading" else "$count downloads") +
+        get() = (if (count == 1) Words.t("hf.downloading") else "$count downloads") +
             (fraction?.let { " ${(it * 100).toInt()}%" } ?: "")
 }
 
@@ -140,7 +142,7 @@ fun fitTone(fit: String, mode: String = ""): Tone = when (fit) {
 }
 
 /** The four steps of a model from Hugging Face, and where the person is: what they have, not what they last pressed. */
-val HF_STEPS = listOf("Find", "Pick", "Check", "Download")
+val HF_STEPS = listOf(Words.t("hf.step.find"), Words.t("hf.step.pick"), Words.t("hf.step.check"), Words.t("metrics.records.download"))
 
 fun hfStep(listed: Boolean, chosen: Boolean, checked: Boolean, added: Boolean): Int = when {
     added || (checked && chosen) -> 3

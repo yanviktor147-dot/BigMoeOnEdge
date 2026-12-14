@@ -1,5 +1,7 @@
 package io.bigmoeonedge.app.ui
 
+import io.bigmoeonedge.app.text.Words
+
 import androidx.compose.foundation.border
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -148,9 +150,9 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
                 colors = primaryButtonColors(),
                 shape = Corner, onClick = { list() },
                 enabled = canList, modifier = Modifier.weight(1f),
-            ) { Text(if (busy == "list") "Looking…" else "Find") }
+            ) { Text(if (busy == "list") "Looking…" else Words.t("hf.step.find")) }
             OutlinedButton(shape = Corner, onClick = { askToken = !askToken }, modifier = Modifier.weight(1f)) {
-                Text(if (askToken) "Hide token" else "Token")
+                Text(if (askToken) Words.t("hf.token.hide") else Words.t("metrics.column.step"))
             }
         }
         if (askToken) {
@@ -195,7 +197,7 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
                 // id wrapped into the button's height and ran under it on a phone.
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(listed, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    OutlinedButton(shape = Corner, onClick = { back() }) { Text("Back to the results") }
+                    OutlinedButton(shape = Corner, onClick = { back() }) { Text(Words.t("hf.back")) }
                 }
             }
             if (list.isEmpty()) {
@@ -242,8 +244,8 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
                     colors = primaryButtonColors(),
                     shape = Corner, onClick = { inspect() },
                     enabled = chosen != null && busy.isEmpty(), modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (busy == "inspect") "Reading the header…" else "Check it fits here") }
-                if (chosen == null) Hint("Pick a model above first.")
+                ) { Text(if (busy == "inspect") Words.t("hf.reading") else Words.t("hf.check")) }
+                if (chosen == null) Hint(Words.t("hf.pickFirst"))
             }
         }
 
@@ -280,8 +282,8 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
                     colors = primaryButtonColors(),
                     shape = Corner, onClick = { add() },
                     enabled = f.downloadable && chosen.complete && busy.isEmpty(), modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (busy == "add") "Starting…" else "Download") }
-                if (!chosen.complete) Hint("Shards are missing from the repository: it cannot be downloaded whole.")
+                ) { Text(if (busy == "add") "Starting…" else Words.t("metrics.records.download")) }
+                if (!chosen.complete) Hint(Words.t("hf.shardsMissing"))
             }
         }
     }

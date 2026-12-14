@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import io.bigmoeonedge.app.text.Words
 
 /**
  * Whether a failure means this app has been denied the network, rather than the network failing.
@@ -31,11 +32,10 @@ fun isNetworkDenied(t: Throwable): Boolean {
 }
 
 /** What the status line says instead: the cause, and that being offline is not it. */
-const val NETWORK_DENIED = "This app has no network access, which the engine needs even offline."
+val NETWORK_DENIED: String get() = Words.t("network.denied")
 
 /** What a download failed with, for the same cause: the import works without the network. */
-const val DOWNLOAD_NETWORK_DENIED =
-    "this app has no network access: allow it in the app's settings, or import the file instead"
+val DOWNLOAD_NETWORK_DENIED: String get() = Words.t("network.denied.download")
 
 /** The screen where a person gives the network back: this app's own page in the system settings. */
 fun openAppSettings(ctx: Context) {

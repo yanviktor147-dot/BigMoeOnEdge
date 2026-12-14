@@ -289,7 +289,7 @@ private fun SystemPromptDialog(id: String?, current: String, onDismiss: () -> Un
                     )
                     if (error.isNotEmpty()) Text(error, fontSize = 13.sp, color = warnColor())
                     if (p != null && p.added.isNotEmpty()) {
-                        Text("What the model reads, with the folder's agent lines first:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(Words.t("system.sent"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(p.added, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                     }
                     p?.tokens?.let {
@@ -311,7 +311,7 @@ private fun SystemPromptDialog(id: String?, current: String, onDismiss: () -> Un
                             else -> reload++
                         }
                     }
-                }) { Text("Save") }
+                }) { Text(Words.t("action.save")) }
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(Words.t("action.close")) } },
@@ -321,8 +321,8 @@ private fun SystemPromptDialog(id: String?, current: String, onDismiss: () -> Un
 @Composable
 fun ConversationStateChip(state: String) {
     when (state) {
-        ConversationSummary.STATE_RUNNING -> Chip("running", tokens.accentInk)
-        ConversationSummary.STATE_ERROR -> Chip("error", tokens.err)
+        ConversationSummary.STATE_RUNNING -> Chip(Words.t("state.running"), tokens.accentInk)
+        ConversationSummary.STATE_ERROR -> Chip(Words.t("state.error"), tokens.err)
     }
 }
 
@@ -475,7 +475,7 @@ private fun ErrorCard(err: String, code: String, ctx: Pair<Int, Pair<String, Str
                     if (ctx != null) TextButton(onClick = { nav.openSetting(ctx.second.first) }) { Text(Words.t("context.raise", "label" to ctx.second.second)) }
                     TextButton(onClick = { Chat.newConversation() }) { Text(Words.t("conversation.new")) }
                 }
-                code == ApiException.CODE_NO_MODEL -> TextButton(onClick = nav.openModels) { Text("Models") }
+                code == ApiException.CODE_NO_MODEL -> TextButton(onClick = nav.openModels) { Text(Words.t("nav.models")) }
             }
             TextButton(onClick = { Chat.clearError() }) { Text(Words.t("action.dismiss")) }
         }
@@ -492,11 +492,11 @@ private fun DecisionCard(d: io.bigmoeonedge.app.engine.DecisionUi, onOpenModels:
                 CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                 Text("Reading the options…", style = MaterialTheme.typography.bodySmall, color = tokens.muted)
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = { Decisions.stop() }) { Text("Stop") }
+                TextButton(onClick = { Decisions.stop() }) { Text(Words.t("status.stop")) }
             }
             d.error != null -> {
                 Text(d.error, color = tokens.err, style = MaterialTheme.typography.bodySmall)
-                if (d.errorCode == ApiException.CODE_NO_MODEL) TextButton(onClick = onOpenModels) { Text("Models") }
+                if (d.errorCode == ApiException.CODE_NO_MODEL) TextButton(onClick = onOpenModels) { Text(Words.t("nav.models")) }
             }
             else -> d.scores.forEachIndexed { i, c ->
                 val picked = i == d.best

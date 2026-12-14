@@ -162,7 +162,7 @@ fun PlanScreen(
                         },
                         fontSize = 14.sp, modifier = Modifier.weight(1f),
                     )
-                    TextButton(shape = Corner, onClick = onOpenModels) { Text("Change") }
+                    TextButton(shape = Corner, onClick = onOpenModels) { Text(Words.t("plan.change")) }
                 }
             } else if (!chosen && engine.params != null) {
                 Text("Choose a model from Models: a plan is for one model on this phone.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -191,11 +191,11 @@ fun PlanScreen(
                 !p.available -> Text(p.error, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
                 p.error.isNotEmpty() -> {} // in the banner above
                 p.none -> Tile {
-                    Text("Not measured yet.", fontSize = 22.sp, lineHeight = 26.sp)
+                    Text(Words.t("plan.notMeasured"), fontSize = 22.sp, lineHeight = 26.sp)
                     Text(
                         if (modelName.isNotEmpty()) "Measure this phone for $modelName." else "Measure this phone to see what the plan does with the chosen model.",
                         fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    PrimaryAction(if (busy) "Measuring..." else "Measure", enabled = canMeasure) { measure() }
+                    PrimaryAction(if (busy) Words.t("plan.measuring") else Words.t("plan.measure"), enabled = canMeasure) { measure() }
                 }
                 else -> PlanBody(
                     p,
@@ -230,8 +230,8 @@ fun PlanScreen(
             // last applied plan, grouped the same way: the screen is never empty once a plan was made.
             val carried = cfg?.plan.orEmpty()
             if (engine.info?.model == null && carried.isNotEmpty() && (p == null || p.none || p.error.isNotEmpty() || !p.available)) {
-                Text("Decisions from the last applied plan", style = MaterialTheme.typography.titleMedium)
-                Hint("What the settings carry now; Measure shows the plan in full.")
+                Text(Words.t("plan.carried"), style = MaterialTheme.typography.titleMedium)
+                Hint(Words.t("plan.carried.help"))
                 Decisions(carried, onOpenSetting)
             }
             Spacer(Modifier.height(24.dp))
@@ -249,7 +249,7 @@ private fun PrimaryAction(text: String, enabled: Boolean, onClick: () -> Unit) {
 @Composable
 private fun AutoPlanSwitch(checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Plan before every load", fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(Words.t("plan.auto"), fontSize = 14.sp, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
 }
@@ -259,7 +259,7 @@ private fun AutoPlanSwitch(checked: Boolean, enabled: Boolean, onChange: (Boolea
 private fun RetryLine(error: String, canMeasure: Boolean, onMeasure: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(error, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        OutlinedButton(shape = Corner, onClick = onMeasure, enabled = canMeasure) { Text("Measure again") }
+        OutlinedButton(shape = Corner, onClick = onMeasure, enabled = canMeasure) { Text(Words.t("plan.measureAgain")) }
     }
 }
 
@@ -287,9 +287,9 @@ private fun PlanBody(
     // The verdict in a sentence, then the way to act on it; the speed is the mat's last part.
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         when {
-            loading -> StatusBadge("From before this load", MaterialTheme.colorScheme.onSurfaceVariant)
-            p.fromLastLoad -> StatusBadge("The loaded model runs this plan", okColor())
-            p.cached -> StatusBadge("The last plan measured", MaterialTheme.colorScheme.onSurfaceVariant)
+            loading -> StatusBadge(Words.t("plan.badge.before"), MaterialTheme.colorScheme.onSurfaceVariant)
+            p.fromLastLoad -> StatusBadge(Words.t("plan.badge.runs"), okColor())
+            p.cached -> StatusBadge(Words.t("plan.badge.last"), MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(p.sentence.ifEmpty { "Regime: ${p.regime}" }, style = MaterialTheme.typography.bodyLarge)
         if (p.machine.isNotEmpty()) Text(p.machine, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -297,7 +297,7 @@ private fun PlanBody(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(shape = Corner, onClick = onMeasure, enabled = canMeasure, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                Text(if (measuring) "Measuring..." else "Measure again")
+                Text(if (measuring) Words.t("plan.measuring") else Words.t("plan.measureAgain"))
             }
             Button(shape = Corner, colors = primaryButtonColors(), onClick = onApply, enabled = canApply, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                 Text(if (applying) Words.t("plan.applying") else Words.t("plan.apply"))
@@ -418,15 +418,15 @@ private fun MachineMat(p: PlanResult, f: PlanFigures) {
             .border(1.dp, tokens.lineStrong, MatCorner).padding(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 12.dp),
     ) {
         MatPart(
-            Role.STORAGE, p.host?.storagePicture, "Storage",
-            figure = f.storageGbs?.let { String.format(Locale.US, "%.1f", it) }, unit = "GB/s",
+            Role.STORAGE, p.host?.storagePicture, Words.t("machine.storage"),
+            figure = f.storageGbs?.let { String.format(Locale.US, "%.1f", it) }, unit = Words.t("unit.gbPerSec"),
             sub = if (p.modelFileBytes > 0) "Holds the model, ${formatBytes(p.modelFileBytes)}" else "Holds the model",
             out = Role.STORAGE,
         )
         MatConnector(
             Role.STORAGE,
-            if (p.declined) "The model is read from here once, as it loads."
-            else "The parts of the model not in memory are read from here while it writes.",
+            if (p.declined) Words.t("machine.storage.once")
+            else Words.t("machine.storage.streams"),
         )
         val host = p.pools.firstOrNull { it.name == "host" } ?: p.pools.firstOrNull()
         val used = p.devices.filter { it.status == "used" }
@@ -434,7 +434,7 @@ private fun MachineMat(p: PlanResult, f: PlanFigures) {
         val held = f.heldBytes?.let { formatBytes(it) }
         MatPart(
             Role.MEMORY, p.host?.memoryPicture,
-            host?.let { if (it.capBytes > 0) "Memory, ${formatBytes(it.capBytes)}" else it.label } ?: "Memory",
+            host?.let { if (it.capBytes > 0) "Memory, ${formatBytes(it.capBytes)}" else it.label } ?: Words.t("machine.band.memory"),
             figure = held?.substringBefore(' '), unit = held?.let { "${it.substringAfter(' ')} held" }.orEmpty(),
             sub = host?.takeIf { it.estimated }?.let { "An even share of the devices' sum" }.orEmpty(),
             open = if (p.pools.isNotEmpty()) memoryOpen else null,
@@ -608,7 +608,7 @@ private fun JobBadge(text: String) {
 private fun MatSpeed(f: PlanFigures, fromLastLoad: Boolean) {
     val rate = f.measuredTokS ?: f.predictedTokS
     if (rate == null) {
-        MatText("No speed yet: it shows here once the model answers.", size = 13)
+        MatText(Words.t("machine.result.none"), size = 13)
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -747,7 +747,7 @@ private fun MemoryRows(pool: PlanPool) {
         if (free > 0) {
             if (held.isNotEmpty()) HorizontalDivider(color = tokens.line)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Free", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Text(Words.t("machine.band.free"), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                 Text(formatBytes(free), fontFamily = MonoFont, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -800,7 +800,7 @@ private fun Decisions(all: List<PlanDecision>, onOpenSetting: (String) -> Unit) 
     val by = all.groupBy { it.group.ifEmpty { "set" } }
     by["set"]?.let { rows ->
         Tile {
-            GroupTitle("Set by the plan", rows.size)
+            GroupTitle(Words.t("plan.group.set"), rows.size)
             rows.forEachIndexed { i, d ->
                 if (i > 0) HorizontalDivider(color = tokens.line)
                 DecisionRow(d, onOpenSetting)
@@ -808,10 +808,10 @@ private fun Decisions(all: List<PlanDecision>, onOpenSetting: (String) -> Unit) 
         }
     }
     by["kept"]?.let { rows ->
-        Folded("Left as is", "Settings the plan looked at and left as they were.", count = rows.size) { rows.forEach { DecisionRow(it, onOpenSetting) } }
+        Folded(Words.t("plan.group.kept"), Words.t("plan.group.kept.hint"), count = rows.size) { rows.forEach { DecisionRow(it, onOpenSetting) } }
     }
     by["notes"]?.let { rows ->
-        Folded("Notes", "What the plan measured and weighed. None of these is a setting.", count = rows.size) { rows.forEach { DecisionRow(it, onOpenSetting) } }
+        Folded(Words.t("plan.group.notes"), Words.t("plan.group.notes.hint"), count = rows.size) { rows.forEach { DecisionRow(it, onOpenSetting) } }
     }
 }
 
@@ -828,7 +828,7 @@ private fun GroupTitle(title: String, count: Int?) {
 private fun Chevron(open: Boolean) {
     val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, label = "chevron")
     Icon(
-        androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = if (open) "Close" else "Open",
+        androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = if (open) Words.t("action.close") else Words.t("tasks.openRun"),
         tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp).rotate(turn),
     )
 }
@@ -853,7 +853,7 @@ private fun DecisionRow(d: PlanDecision, onOpenSetting: (String) -> Unit) {
                 Text(d.brief.ifEmpty { d.reason }, fontSize = 13.sp)
                 if (d.brief.isNotEmpty() && d.brief != d.reason) {
                     Row(Modifier.clickable { why = !why }, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Why", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+                        Text(Words.t("plan.why"), fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
                         Chevron(why)
                     }
                     if (why) Text(d.reason, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1001,7 +1001,7 @@ fun PlanProgressCard(p: PlanProgress?) {
         last = p.label
     }
     Tile {
-        Text("Measuring this phone", fontSize = 18.sp)
+        Text(Words.t("plan.progress.title"), fontSize = 18.sp)
         Meter(if (p != null && p.count > 0) p.index.toFloat() / p.count else 0f, MaterialTheme.colorScheme.primary)
         done.forEach { StepLine("done", okColor(), it) }
         if (p != null) {
@@ -1065,11 +1065,11 @@ private fun StatusBadge(text: String, colour: Color) {
 @Composable
 private fun SourceLabel(source: String) {
     val words = when (source) {
-        "measured" -> "Measured here"
-        "derived" -> "Worked out"
-        "policy" -> "Rule"
-        "operator" -> "Your setting"
-        "unprobed" -> "Not measured yet"
+        "measured" -> Words.t("machine.source.measured")
+        "derived" -> Words.t("source.derived")
+        "policy" -> Words.t("machine.source.policy")
+        "operator" -> Words.t("machine.source.operator")
+        "unprobed" -> Words.t("plan.notMeasured")
         else -> source
     }
     if (words.isNotEmpty()) Text(words, fontSize = 12.sp, color = if (source == "unprobed") warnColor() else MaterialTheme.colorScheme.onSurfaceVariant)

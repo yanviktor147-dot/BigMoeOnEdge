@@ -1,5 +1,7 @@
 package io.bigmoeonedge.app.ui
 
+import io.bigmoeonedge.app.text.Words
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -67,7 +69,7 @@ fun AdvisorSection(
         }
         if (hidden > 0 || showAll) {
             TextButton(shape = Corner, onClick = { showAll = !showAll }, contentPadding = PaddingValues(horizontal = 0.dp)) {
-                Text(if (showAll) "Show only the ones good here" else "Show $hidden more that would be slow or not fit here", fontSize = 13.sp)
+                Text(if (showAll) Words.t("advisor.showGood") else "Show $hidden more that would be slow or not fit here", fontSize = 13.sp)
             }
         }
     }
@@ -87,12 +89,12 @@ private fun AdvisorRowView(r: AdvisorRow, state: CheckState?, expanded: Boolean,
                 Text(advisorSubline(r), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 when {
                     c != null -> Text(
-                        listOfNotNull(fitWord(c), r.tokS?.let(::tokSText) ?: "After a first load").joinToString(" · "),
+                        listOfNotNull(fitWord(c), r.tokS?.let(::tokSText) ?: Words.t("advisor.speed.unmeasured")).joinToString(" · "),
                         fontSize = 12.sp,
                         color = if (r.tone == "err") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                     )
-                    state is CheckState.Failed -> Hint("Not checked")
-                    else -> Hint("Checking…")
+                    state is CheckState.Failed -> Hint(Words.t("advisor.notChecked"))
+                    else -> Hint(Words.t("updates.checking"))
                 }
             }
             action()
@@ -107,8 +109,8 @@ private fun AdvisorRowView(r: AdvisorRow, state: CheckState?, expanded: Boolean,
                     calibratedText(c)?.let { Hint(it) }
                     if (c.kept) Hint(KEPT_TEXT)
                 }
-                state is CheckState.Failed -> Hint("Could not be checked now.")
-                else -> Hint("Checking…")
+                state is CheckState.Failed -> Hint(Words.t("advisor.failed"))
+                else -> Hint(Words.t("updates.checking"))
             }
         }
     }

@@ -1,5 +1,7 @@
 package io.bigmoeonedge.app.ui
 
+import io.bigmoeonedge.app.text.Words
+
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.background
@@ -176,9 +178,9 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("Models") },
+                title = { Text(Words.t("nav.models")) },
                 navigationIcon = { Box(Modifier.padding(start = 16.dp)) { BrandMark(wordmark = false) } },
-                actions = { TextButton(shape = Corner, colors = shellActionColors(), onClick = { requestSharedStorageAccess(context); refreshKey++ }) { Text("Refresh") } },
+                actions = { TextButton(shape = Corner, colors = shellActionColors(), onClick = { requestSharedStorageAccess(context); refreshKey++ }) { Text(Words.t("log.refresh")) } },
                 colors = shellTopBarColors(),
             )
         },
@@ -207,7 +209,7 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
                 val planning = engine.info?.state == "planning"
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Text((if (planning) "Measuring this phone, then loading" else "Loading the model") + ", $elapsed s", fontSize = 13.sp)
+                    Text((if (planning) "Measuring this phone, then loading" else Words.t("buddy.loading")) + ", $elapsed s", fontSize = 13.sp)
                 }
                 if (planning) PlanProgressCard(engine.planProgress)
             }
@@ -216,8 +218,8 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
                 if (rows.none { it.state == RowState.LOADED }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Loaded: ${m.name}", fontSize = 13.sp, modifier = Modifier.weight(1f))
-                        TextButton(shape = Corner, onClick = { scope.launch { Engine.unload() } }) { Text("Unload") }
-                        TextButton(shape = Corner, onClick = onOpenChat) { Text("Go to Chat") }
+                        TextButton(shape = Corner, onClick = { scope.launch { Engine.unload() } }) { Text(Words.t("models.unload")) }
+                        TextButton(shape = Corner, onClick = onOpenChat) { Text(Words.t("models.goToChat")) }
                     }
                 }
             }
@@ -249,7 +251,7 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
             when {
                 models == null -> Text("Waiting for the engine…", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 empty -> {
-                    Section("Search any model on Hugging Face")
+                    Section(Words.t("models.another"))
                     Steps(
                         listOf(
                             "Find a model: search by name, or paste a repository.",
@@ -269,7 +271,7 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
                 }
                 else -> {
                     // Any model on the site, first: the list below is what this phone is offered, never all there is.
-                    Section("Search any model on Hugging Face")
+                    Section(Words.t("models.another"))
                     HuggingFaceSection(onAdded = added)
                     if (offered.isNotEmpty()) {
                         HorizontalDivider()
@@ -277,7 +279,7 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
                         AdvisorSection(offered, checks, advisorAction)
                     }
                     HorizontalDivider()
-                    Section("Your models")
+                    Section(Words.t("models.yours"))
                     yours.forEach { rowView(it) }
                     strays.forEach { (name, p) -> DownloadProgress(p, onCancel = { ModelDownloader.cancel(context, name) }) }
                     if (companions.isNotEmpty()) {
@@ -290,7 +292,7 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
                     HorizontalDivider()
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Any other model", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-                        TextButton(shape = Corner, onClick = { otherOpen = !otherOpen }) { Text(if (otherOpen) "Hide" else "Show") }
+                        TextButton(shape = Corner, onClick = { otherOpen = !otherOpen }) { Text(if (otherOpen) Words.t("network.hide") else Words.t("network.show")) }
                     }
                     if (otherOpen) {
                         Hint("A direct link to a gguf, or a file already on the phone.")
@@ -311,7 +313,7 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
                     Hint("Downloads and imports land in this app's own storage, where streamed reads run fastest:")
                     Text(m.modelsDir, fontFamily = MonoFont, fontSize = 11.sp)
                     if (m.scanDirs.isNotEmpty()) {
-                        Hint("Also listed, and loaded in place:")
+                        Hint(Words.t("folders.alsoListed"))
                         m.scanDirs.forEach { Text(it, fontFamily = MonoFont, fontSize = 11.sp) }
                     }
                     Hint(ModelManager.pushHint())
@@ -349,9 +351,9 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
                         }
                     },
                     enabled = !isLoaded,
-                ) { Text("Delete") }
+                ) { Text(Words.t("action.delete")) }
             },
-            dismissButton = { TextButton(shape = Corner, onClick = { deleteTarget = null }) { Text("Keep") } },
+            dismissButton = { TextButton(shape = Corner, onClick = { deleteTarget = null }) { Text(Words.t("action.keep")) } },
         )
     }
 }
@@ -452,24 +454,24 @@ private fun ModelRow(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
                 r.state == RowState.LOADED && m != null -> {
-                    OutlinedButton(shape = Corner, onClick = { onLoad(m.path) }, enabled = canLoad) { Text("Reload") }
-                    OutlinedButton(shape = Corner, onClick = onUnload) { Text("Unload") }
-                    Button(shape = Corner, colors = primaryButtonColors(), onClick = onOpenChat) { Text("Go to Chat") }
+                    OutlinedButton(shape = Corner, onClick = { onLoad(m.path) }, enabled = canLoad) { Text(Words.t("models.reload")) }
+                    OutlinedButton(shape = Corner, onClick = onUnload) { Text(Words.t("models.unload")) }
+                    Button(shape = Corner, colors = primaryButtonColors(), onClick = onOpenChat) { Text(Words.t("models.goToChat")) }
                 }
-                r.state == RowState.ON_DEVICE && m != null -> Button(shape = Corner, colors = primaryButtonColors(), onClick = { onLoad(m.path) }, enabled = canLoad) { Text("Load") }
-                r.state == RowState.DOWNLOADING && e != null -> OutlinedButton(shape = Corner, onClick = { onCancel(e) }) { Text("Cancel") }
+                r.state == RowState.ON_DEVICE && m != null -> Button(shape = Corner, colors = primaryButtonColors(), onClick = { onLoad(m.path) }, enabled = canLoad) { Text(Words.t("models.load")) }
+                r.state == RowState.DOWNLOADING && e != null -> OutlinedButton(shape = Corner, onClick = { onCancel(e) }) { Text(Words.t("action.cancel")) }
                 e != null && r.state in setOf(RowState.AVAILABLE, RowState.PARTIAL, RowState.INCOMPLETE) -> {
                     Button(shape = Corner, colors = primaryButtonColors(), onClick = { onDownload(e) }) {
-                        Text(if (e.partial) resumeLabel(e.received, e.bytes) else "Download", maxLines = 1, softWrap = false)
+                        Text(if (e.partial) resumeLabel(e.received, e.bytes) else Words.t("metrics.records.download"), maxLines = 1, softWrap = false)
                     }
-                    if (e.partial) TextButton(shape = Corner, onClick = { onDeletePartial(e) }) { Text("Delete partial") }
+                    if (e.partial) TextButton(shape = Corner, onClick = { onDeletePartial(e) }) { Text(Words.t("models.deletePartial")) }
                 }
             }
             if (onDelete != null && r.state != RowState.LOADED && r.state != RowState.DOWNLOADING) {
-                TextButton(shape = Corner, onClick = onDelete) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                TextButton(shape = Corner, onClick = onDelete) { Text(Words.t("action.delete"), color = MaterialTheme.colorScheme.error) }
             }
             if (e != null && e.added && r.state != RowState.DOWNLOADING) {
-                TextButton(shape = Corner, onClick = { onForget(e) }) { Text("Forget") }
+                TextButton(shape = Corner, onClick = { onForget(e) }) { Text(Words.t("models.forget")) }
             }
         }
     }
@@ -495,20 +497,20 @@ private fun AdvisorAction(
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val local = row?.local
     when {
-        row?.state == RowState.LOADED -> Text("Loaded", fontSize = 13.sp, color = muted)
+        row?.state == RowState.LOADED -> Text(Words.t("models.state.loaded"), fontSize = 13.sp, color = muted)
         row?.state == RowState.ON_DEVICE && local != null ->
-            Button(shape = Corner, colors = primaryButtonColors(), onClick = { onLoad(local.path) }, enabled = canLoad) { Text("Load") }
+            Button(shape = Corner, colors = primaryButtonColors(), onClick = { onLoad(local.path) }, enabled = canLoad) { Text(Words.t("models.load")) }
         row?.state == RowState.ON_DEVICE -> Text("On this phone", fontSize = 13.sp, color = muted)
         row?.state == RowState.DOWNLOADING -> {
             val p = entry?.let(progress)
             Text(
-                if (p != null && p.totalBytes > 0) "${(100 * p.downloadedBytes / p.totalBytes).coerceIn(0, 100)}%" else "Downloading",
+                if (p != null && p.totalBytes > 0) "${(100 * p.downloadedBytes / p.totalBytes).coerceIn(0, 100)}%" else Words.t("hf.downloading"),
                 fontSize = 13.sp, color = muted,
             )
         }
-        found != null -> Button(shape = Corner, colors = primaryButtonColors(), onClick = { onGetFound(found) }, enabled = !busy) { Text("Get") }
+        found != null -> Button(shape = Corner, colors = primaryButtonColors(), onClick = { onGetFound(found) }, enabled = !busy) { Text(Words.t("advisor.get")) }
         entry != null -> Button(shape = Corner, colors = primaryButtonColors(), onClick = { onDownload(entry) }) {
-            Text(if (entry.partial) "Resume" else "Get")
+            Text(if (entry.partial) Words.t("advisor.resume") else Words.t("advisor.get"))
         }
     }
 }
@@ -521,7 +523,7 @@ private fun CompanionRow(m: LocalModel, onDelete: (() -> Unit)?) {
             Text(m.name, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Hint(listOfNotNull(FileRole.label(m.role), formatBytes(m.bytes), m.arch.ifEmpty { null }, m.folder.ifEmpty { null }?.let { "in $it" }).joinToString(", "))
         }
-        if (onDelete != null) TextButton(shape = Corner, onClick = onDelete) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+        if (onDelete != null) TextButton(shape = Corner, onClick = onDelete) { Text(Words.t("action.delete"), color = MaterialTheme.colorScheme.error) }
     }
 }
 
@@ -557,9 +559,9 @@ private fun LinkImport(onAdded: suspend (CatalogEntry) -> Unit) {
             keyboardActions = KeyboardActions(onGo = { if (canAdd) { focus.clearFocus(); add() } }),
         )
         Button(shape = Corner, colors = primaryButtonColors(), onClick = { add() }, enabled = canAdd, modifier = Modifier.fillMaxWidth()) {
-            Text(if (busy) "Checking the link…" else "Download")
+            Text(if (busy) "Checking the link…" else Words.t("metrics.records.download"))
         }
-        Hint("A link to one file, or to any shard of a split set (the other shards are fetched beside it). It is added to Your models and downloads like any other.")
+        Hint(Words.t("url.help"))
         if (error.isNotEmpty()) Text(error, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
     }
 }
@@ -579,7 +581,7 @@ private fun DownloadProgress(p: ModelDownloader.Progress, onCancel: (() -> Unit)
     )
     if (pct != null) LinearProgressIndicator(progress = { pct }, modifier = Modifier.fillMaxWidth())
     else LinearProgressIndicator(Modifier.fillMaxWidth())
-    onCancel?.let { TextButton(shape = Corner, onClick = it) { Text("Cancel") } }
+    onCancel?.let { TextButton(shape = Corner, onClick = it) { Text(Words.t("action.cancel")) } }
 }
 
 /**

@@ -491,6 +491,8 @@ export const en = {
   'network.on': 'On at {address}',
   'network.noNetwork': 'On, but not on a network',
   'network.noNetwork.help': 'This computer is on no network: no other device can reach the engine until it joins one.',
+  'network.denied': 'This app has no network access, which the engine needs even offline.',
+  'network.denied.download': 'this app has no network access: allow it in the app\'s settings, or import the file instead',
   'network.address': 'Address',
   'network.key': 'API key',
   'network.show': 'Show',

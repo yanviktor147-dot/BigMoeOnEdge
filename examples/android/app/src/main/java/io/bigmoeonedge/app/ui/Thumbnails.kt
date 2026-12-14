@@ -1,5 +1,7 @@
 package io.bigmoeonedge.app.ui
 
+import io.bigmoeonedge.app.text.Words
+
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
@@ -48,7 +50,7 @@ fun ImageThumb(dataUrl: String, size: Dp, modifier: Modifier = Modifier) {
     }
     Surface(color = tokens.surface2, shape = SmallCorner, modifier = modifier.size(size).clip(SmallCorner)) {
         Box {
-            bitmap?.let { Image(it.asImageBitmap(), contentDescription = "Image", contentScale = ContentScale.Crop, modifier = Modifier.size(size)) }
+            bitmap?.let { Image(it.asImageBitmap(), contentDescription = Words.t("composer.image"), contentScale = ContentScale.Crop, modifier = Modifier.size(size)) }
         }
     }
 }

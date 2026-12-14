@@ -1,5 +1,7 @@
 package io.bigmoeonedge.app.engine
 
+import io.bigmoeonedge.app.text.Words
+
 import io.bigmoeonedge.app.chat.Chat
 
 import android.content.Context
@@ -632,7 +634,7 @@ object Engine {
         serving = false
         currentLaunch = launches.incrementAndGet()
         client = null
-        _state.update { it.copy(serverUp = false, serverError = "The engine was stopped.", info = null, port = null) }
+        _state.update { it.copy(serverUp = false, serverError = Words.t("engine.stopped"), info = null, port = null) }
     }
 
     /**

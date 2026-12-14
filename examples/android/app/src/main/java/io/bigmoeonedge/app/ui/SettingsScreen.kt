@@ -156,7 +156,7 @@ fun SettingsScreen(
             // page keeps its length and its scroll; a line above says why a change waits.
             if (!engine.serverUp) {
                 Text(
-                    if (params != null) "The engine is restarting; changes apply once it is back." else "The engine is not running.",
+                    if (params != null) "The engine is restarting; changes apply once it is back." else Words.t("buddy.unreachable"),
                     color = if (params != null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                     fontSize = 13.sp,
                 )
@@ -210,8 +210,8 @@ fun SettingsScreen(
                                     fontSize = 13.sp,
                                 )
                             },
-                            confirmButton = { TextButton(shape = Corner, onClick = { confirmReset = false; reset(resettable) }) { Text("Reset") } },
-                            dismissButton = { TextButton(shape = Corner, onClick = { confirmReset = false }) { Text("Keep") } },
+                            confirmButton = { TextButton(shape = Corner, onClick = { confirmReset = false; reset(resettable) }) { Text(Words.t("settings.reset")) } },
+                            dismissButton = { TextButton(shape = Corner, onClick = { confirmReset = false }) { Text(Words.t("action.keep")) } },
                         )
                     }
 
@@ -347,7 +347,7 @@ private fun ShareSection(open: Boolean, onOpen: (Boolean) -> Unit, port: Int?, c
             Engine.restart(context)
         }
         if (!share) return@FoldCard
-        Text("Address", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(Words.t("network.address"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (lan.isEmpty()) {
             Text(
                 "Not on a Wi-Fi or Ethernet network: no other device can reach the engine until the phone joins one.",
@@ -359,10 +359,10 @@ private fun ShareSection(open: Boolean, onOpen: (Boolean) -> Unit, port: Int?, c
             val address = LanAddress.address(ip, port)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(address, fontFamily = MonoFont, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                TextButton(shape = Corner, onClick = { clipboard.setText(AnnotatedString(address)) }) { Text("Copy") }
+                TextButton(shape = Corner, onClick = { clipboard.setText(AnnotatedString(address)) }) { Text(Words.t("action.copy")) }
             }
         }
-        Text("API key", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(Words.t("network.key"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         // Masked: the screen may be seen or recorded, and the key is what lets a device in. On its
         // own full-width line, wrapping if it must: a key cut short is copied by hand short and
         // answered 401. Shown in blocks of four to read it off; the text is not selectable, and Copy
@@ -372,9 +372,9 @@ private fun ShareSection(open: Boolean, onOpen: (Boolean) -> Unit, port: Int?, c
             fontFamily = MonoFont, fontSize = 15.sp, modifier = Modifier.fillMaxWidth(),
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(shape = Corner, onClick = { showKey = !showKey }) { Text(if (showKey) "Hide" else "Show") }
-            TextButton(shape = Corner, onClick = { clipboard.setText(AnnotatedString(key)) }) { Text("Copy") }
-            TextButton(shape = Corner, onClick = { key = AppPrefs.regenerateApiKey(context); Engine.restart(context) }) { Text("New key") }
+            TextButton(shape = Corner, onClick = { showKey = !showKey }) { Text(if (showKey) Words.t("network.hide") else Words.t("network.show")) }
+            TextButton(shape = Corner, onClick = { clipboard.setText(AnnotatedString(key)) }) { Text(Words.t("action.copy")) }
+            TextButton(shape = Corner, onClick = { key = AppPrefs.regenerateApiKey(context); Engine.restart(context) }) { Text(Words.t("network.newKey")) }
         }
         if (first != null && port != null) Hint("In a client: base URL ${LanAddress.url(first, port)}, and the key above.")
         PortField(port)
@@ -386,7 +386,7 @@ private fun ShareSection(open: Boolean, onOpen: (Boolean) -> Unit, port: Int?, c
                 TextButton(shape = Corner, onClick = { onRaise(ctx.key) }) { Text("Raise ${ctx.label}") }
             }
         }
-        Text("Prompts and answers cross the network unencrypted: use it on a network you trust.", fontSize = 12.sp, color = warnColor())
+        Text(Words.t("network.unencrypted"), fontSize = 12.sp, color = warnColor())
     }
 }
 
@@ -421,8 +421,8 @@ private fun PortField(listening: Int?) {
     OutlinedTextField(
         value = text,
         onValueChange = { text = it; error = null },
-        label = { Text("Port") },
-        placeholder = { Text("Default") },
+        label = { Text(Words.t("app.port")) },
+        placeholder = { Text(Words.t("param.source.default")) },
         isError = error != null,
         supportingText = hint?.let { { Text(it) } },
         singleLine = true,
@@ -445,15 +445,15 @@ private fun Updates(serverUp: Boolean) {
     var checking by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     BmoeCard(padding = 12.dp) {
-        Text("Updates", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
+        Text(Words.t("updates.title"), fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
         val i = info
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
                 if (i == null) {
-                    Hint("Nothing checks in the background. Check when you want to.")
+                    Hint(Words.t("updates.check.help"))
                 } else {
                     Text("This is version ${i.current}", fontSize = 13.sp)
-                    Text(if (i.available) "Version ${i.latest} is available." else "It is the latest.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (i.available) "Version ${i.latest} is available." else Words.t("updates.latest"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             OutlinedButton(
@@ -467,7 +467,7 @@ private fun Updates(serverUp: Boolean) {
                         checking = false
                     }
                 },
-            ) { Text(if (checking) "Checking…" else "Check for updates") }
+            ) { Text(if (checking) Words.t("updates.checking") else Words.t("updates.check")) }
         }
         val page = i?.releasePage
         if (i != null && i.available && page != null) {

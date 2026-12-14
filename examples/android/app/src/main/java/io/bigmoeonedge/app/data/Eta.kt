@@ -1,5 +1,7 @@
 package io.bigmoeonedge.app.data
 
+import io.bigmoeonedge.app.text.Words
+
 import kotlin.math.roundToLong
 
 /**
@@ -37,7 +39,7 @@ object Eta {
 
     /** "about 12 min", "about 1 h 20 min", "less than a minute": a person's rounding. */
     fun humanDuration(s: Double): String {
-        if (s < 60) return "less than a minute"
+        if (s < 60) return Words.t("eta.underMinute")
         val min = (s / 60).roundToLong()
         if (min < 60) return "about $min min"
         val h = min / 60

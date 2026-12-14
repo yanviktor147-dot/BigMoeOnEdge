@@ -1,5 +1,7 @@
 package io.bigmoeonedge.app.engine
 
+import io.bigmoeonedge.app.text.Words
+
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -295,7 +297,7 @@ class EngineService : Service() {
                     state == "planning" -> "Measuring the phone…"
                     state == "loading" -> "Loading model…"
                     state == "ready" -> "Model ready"
-                    state == "error" -> "Engine error"
+                    state == "error" -> Words.t("status.error")
                     else -> "Engine ready"
                 }
                 runCatching { notify(text) }
@@ -340,9 +342,9 @@ class EngineService : Service() {
 
     private fun notification(text: String): Notification {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Engine", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, Words.t("settings.section.engine"), NotificationManager.IMPORTANCE_LOW))
         return Notification.Builder(this, CHANNEL)
-            .setContentTitle("BigMoeOnEdge")
+            .setContentTitle(Words.t("app.name"))
             .setContentText(text)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setOngoing(true)

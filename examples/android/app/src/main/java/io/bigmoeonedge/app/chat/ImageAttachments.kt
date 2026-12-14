@@ -1,5 +1,7 @@
 package io.bigmoeonedge.app.chat
 
+import io.bigmoeonedge.app.text.Words
+
 import java.util.Base64
 
 /**
@@ -22,7 +24,7 @@ object ImageAttachments {
      * [count] is how many images are attached already.
      */
     fun accept(mime: String?, bytes: Long, count: Int): String? = when {
-        mime == null || !mime.startsWith("image/") -> "Only images can be attached"
+        mime == null || !mime.startsWith("image/") -> Words.t("composer.image.notImage")
         bytes > MAX_BYTES -> "An image can be at most ${MAX_BYTES / (1024 * 1024)} MB"
         count >= MAX_IMAGES -> "At most $MAX_IMAGES images go in one message"
         else -> null

@@ -1,5 +1,7 @@
 package io.bigmoeonedge.app.ui
 
+import io.bigmoeonedge.app.text.Words
+
 import android.app.Activity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Row
@@ -220,7 +222,7 @@ fun BrandMark(wordmark: Boolean = true, colour: Color = tokens.onShell) {
         // own lightness, not the theme's, or the light theme draws a black mark on a black bar.
         val onDark = tokens.shell.luminance() < 0.5f
         val mark = if (onDark) R.drawable.ic_logo_ink else R.drawable.ic_logo
-        Icon(painterResource(mark), contentDescription = "BigMoeOnEdge", tint = Color.Unspecified, modifier = Modifier.size(24.dp))
+        Icon(painterResource(mark), contentDescription = Words.t("app.name"), tint = Color.Unspecified, modifier = Modifier.size(24.dp))
         if (wordmark) {
             Spacer(Modifier.width(8.dp))
             Text(Wordmark.NAME, fontFamily = DisplayFont, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, letterSpacing = (-0.02).em, color = colour)

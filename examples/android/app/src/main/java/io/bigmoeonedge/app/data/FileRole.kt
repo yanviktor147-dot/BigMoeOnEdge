@@ -1,5 +1,7 @@
 package io.bigmoeonedge.app.data
 
+import io.bigmoeonedge.app.text.Words
+
 /**
  * What a gguf file is for, as the server reports it (`role`, docs/server-api.md, "Models"): a model
  * to chat with, or a companion file that only goes with one. The server decides, from the header on
@@ -14,7 +16,7 @@ object FileRole {
         "projector" -> "projector"
         "draft" -> "draft head"
         "model" -> "model"
-        else -> "not a model"
+        else -> Words.t("advisor.fit.notModel")
     }
 
     /** The models first, the companion files after them, each in the order given. */
