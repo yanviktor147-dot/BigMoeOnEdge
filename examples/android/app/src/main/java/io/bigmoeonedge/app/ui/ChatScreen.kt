@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
@@ -543,6 +544,20 @@ private fun Composer() {
     // Thinking for this message, as the web composer has it: null follows the setting, and the
     // toggle is offered only when the loaded model can think at all.
     var think by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    // The agent's choices: its folder menu, its mode menu, and the dialog that adds a folder.
+    var wsMenu by remember { mutableStateOf(false) }
+    var modeMenu by remember { mutableStateOf(false) }
+    var addFolder by remember { mutableStateOf(false) }
+    var pathText by rememberSaveable { mutableStateOf("") }
+    var pathError by remember { mutableStateOf("") }
+    // What this server offers a conversation, and the folders it knows: asked when the engine comes
+    // up, so the chips are filled before the first message is written.
+    LaunchedEffect(engine.serverUp) {
+        if (engine.serverUp) {
+            Chat.refreshCaps()
+            Chat.refreshWorkspaces()
+        }
+    }
 
     // The bytes are read off the main thread (a photo is megabytes); the rules (how many, how
     // large, images only: the web composer's, in ImageAttachments) and every write of the screen's
@@ -717,6 +732,72 @@ private fun Composer() {
                 if (canThink && !choose && think != null && think != thinkDefault) {
                     Text(if (thinking) Words.t("composer.think") else Words.t("composer.think.off"), style = MaterialTheme.typography.bodySmall, color = tokens.muted)
                 }
+                // The agent's two choices, on the line the web and iOS composers put them: the folder
+                // a conversation works in, and what it may do there. They stay visible whenever the
+                // server offers tools, because without a folder there are none at all (docs/agent.md).
+                if (chat.caps.tools) {
+                    Box {
+                        AssistChip(
+                            onClick = { wsMenu = true },
+                            label = {
+                                Text(
+                                    chat.workspace?.name ?: Words.t("workspace.none.short"),
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.widthIn(max = 96.dp),
+                                )
+                            },
+                            trailingIcon = { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        )
+                        DropdownMenu(expanded = wsMenu, onDismissRequest = { wsMenu = false }) {
+                            // Without a folder a conversation is plain chat: it keeps its messages and
+                            // loses its tools, and no file is touched.
+                            DropdownMenuItem(
+                                text = { Text(Words.t("workspace.none")) },
+                                onClick = { wsMenu = false; Chat.setAgent(workspace = "") },
+                            )
+                            chat.workspaces.forEach { w ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(w.name)
+                                            Text(w.path, style = MaterialTheme.typography.bodySmall, color = tokens.muted)
+                                        }
+                                    },
+                                    onClick = { wsMenu = false; Chat.setAgent(workspace = w.id) },
+                                )
+                            }
+                            HorizontalDivider(color = tokens.line)
+                            DropdownMenuItem(
+                                text = { Text(Words.t("workspace.add")) },
+                                leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                                onClick = { wsMenu = false; pathError = ""; addFolder = true },
+                            )
+                        }
+                    }
+                    Box {
+                        AssistChip(
+                            onClick = { modeMenu = true },
+                            label = { Text(modeName(chat.mode)) },
+                            trailingIcon = { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        )
+                        DropdownMenu(expanded = modeMenu, onDismissRequest = { modeMenu = false }) {
+                            MODES.forEach { m ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(
+                                                modeName(m),
+                                                color = if (m == ConversationSummary.MODE_FULL) tokens.warn else Color.Unspecified,
+                                            )
+                                            Text(modeWhy(m), style = MaterialTheme.typography.bodySmall, color = tokens.muted)
+                                        }
+                                    },
+                                    onClick = { modeMenu = false; Chat.setAgent(mode = m) },
+                                )
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.weight(1f))
                 if (chat.running) {
                     FilledTonalButton(onClick = { Chat.stop() }, shape = Corner, contentPadding = PaddingValues(horizontal = 16.dp)) { Text(Words.t("composer.stop")) }
@@ -752,8 +833,80 @@ private fun Composer() {
                     ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = if (choose) Words.t("choose.send") else Words.t("composer.send")) }
                 }
             }
+            // A folder is added by its absolute path: the server says what it made of it, and its own
+            // words are shown (a relative path, or one that is not a folder, is refused there).
+            if (addFolder) {
+                val adding = remember { mutableStateOf(false) }
+                val couldNotAdd = Words.t("error.notAFolder")
+                AlertDialog(
+                    onDismissRequest = { if (!adding.value) addFolder = false },
+                    title = { Text(Words.t("workspace.add.confirm")) },
+                    text = {
+                        Column {
+                            Text(Words.t("workspace.path.help"), style = MaterialTheme.typography.bodyMedium)
+                            OutlinedTextField(
+                                value = pathText, onValueChange = { pathText = it; pathError = "" },
+                                label = { Text(Words.t("workspace.path")) },
+                                placeholder = { Text(Words.t("workspace.path.example")) },
+                                singleLine = true,
+                                isError = pathError.isNotEmpty(),
+                                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                            )
+                            if (pathError.isNotEmpty()) {
+                                Text(pathError, color = tokens.err, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(
+                            enabled = pathText.isNotBlank() && !adding.value,
+                            onClick = {
+                                adding.value = true
+                                Chat.addWorkspace(pathText) { w, why ->
+                                    adding.value = false
+                                    if (w == null) {
+                                        pathError = why ?: couldNotAdd
+                                        return@addWorkspace
+                                    }
+                                    // In use straight away: a folder added is a folder chosen.
+                                    Chat.setAgent(workspace = w.id)
+                                    // A folder outside the app's own storage needs all-files access to be
+                                    // listed to the model: asked now, while the person looks at the folder
+                                    // they just added. No-op inside it, or once it is granted.
+                                    requestSharedStorageAccess(ctx)
+                                    pathText = ""
+                                    pathError = ""
+                                    addFolder = false
+                                }
+                            },
+                        ) { Text(Words.t("workspace.add.confirm")) }
+                    },
+                    dismissButton = { TextButton(onClick = { addFolder = false }) { Text(Words.t("action.cancel")) } },
+                )
+            }
         }
     }
+}
+
+/** The modes a conversation can be set to, in the order the chip offers them (docs/agent.md). */
+private val MODES = listOf(
+    ConversationSummary.MODE_ASK,
+    ConversationSummary.MODE_READ_ONLY,
+    ConversationSummary.MODE_FULL,
+)
+
+/** What a mode is called: the words the web chip uses. */
+private fun modeName(mode: String): String = when (mode) {
+    ConversationSummary.MODE_READ_ONLY -> Words.t("mode.read_only")
+    ConversationSummary.MODE_FULL -> Words.t("mode.full")
+    else -> Words.t("mode.ask")
+}
+
+/** What a mode means, said under its name as the web chip says it. */
+private fun modeWhy(mode: String): String = when (mode) {
+    ConversationSummary.MODE_READ_ONLY -> Words.t("mode.read_only.desc")
+    ConversationSummary.MODE_FULL -> Words.t("mode.full.desc")
+    else -> Words.t("mode.ask.desc")
 }
 
 /** The thumbnail of an image waiting to be sent: smaller than in the transcript, it sits above the keyboard. */
