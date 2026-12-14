@@ -15,5 +15,6 @@ inline constexpr const char * log_file = "--log-file";
 inline constexpr const char * autoload = "--autoload";
 inline constexpr const char * open = "--open";
 inline constexpr const char * parent_pid = "--parent-pid";
+inline constexpr const char * storage_scope = "--storage-scope";
 
 } // namespace bmoe::server::flag

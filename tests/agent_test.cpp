@@ -52,6 +52,9 @@
 #include <string>
 #include <thread>
 #include <vector>
+#if !defined(_WIN32)
+#include <unistd.h>
+#endif
 
 using namespace bmoe;
 using namespace bmoe::server;
@@ -887,6 +890,34 @@ static void workspace_tool_tests() {
     check(!file_glob_search(w, {{"path", "."}, {"type", "x"}}).ok && !file_glob_search(w, {{"path", ".."}}).ok,
           "file_glob_search: a bad type and a folder outside are refused");
 
+#if !defined(_WIN32)
+    // Папка, которую процесс не может прочитать, не должна отвечать "Total matches: 0":
+    // модель читает это как "рабочая папка пуста" и так и говорит.
+    if (::geteuid() != 0) {
+        TempDir locked("locked");
+        spit(locked.path / "sub" / "seen.txt", "x\n");
+        spit(locked.path / "hidden" / "secret.txt", "MODEL\n");
+        fs::permissions(locked.path / "hidden", fs::perms::none);
+        const std::string lw = locked.path.u8string();
+        const ToolOutput o = file_glob_search(lw, {{"path", "."}, {"include", "*.rs"}});
+        check(!o.ok && o.text.find("permission denied") != std::string::npos,
+              "file_glob_search: a refused folder is an error saying so, not an empty result");
+        const ToolOutput g = grep_search(lw, {{"path", "."}, {"pattern", "MODEL"}});
+        check(!g.ok && g.text.find("permission denied") != std::string::npos,
+              "grep_search: a refused folder is an error saying so, not no match");
+        const std::string pt = tool_text(file_glob_search(lw, {{"path", "."}}));
+        check(pt.find("sub/seen.txt") != std::string::npos && pt.find("missed part of hidden") != std::string::npos,
+              "file_glob_search: a partly refused folder still lists, and says what it missed");
+        const std::string gt = tool_text(grep_search(lw, {{"path", "."}, {"pattern", "x"}}));
+        check(gt.find("sub/seen.txt") != std::string::npos && gt.find("missed part of hidden") != std::string::npos,
+              "grep_search: a partly refused folder still matches, and says what it missed");
+        const ToolOutput r = read_file(lw, {{"path", "hidden/secret.txt"}});
+        check(!r.ok && r.text.find("permission denied") != std::string::npos,
+              "read_file: a refused file says the permission, not a broken read");
+        fs::permissions(locked.path / "hidden", fs::perms::owner_all);
+    }
+#endif
+
     t = tool_text(grep_search(w, {{"path", "."}, {"pattern", "TODO"}, {"return_line_numbers", true}}));
     check(t.find("src/a.cpp:3:// TODO fix\n") != std::string::npos &&
               t.find("src/deep/b.cpp:1:") != std::string::npos && t.find("x.js") == std::string::npos &&
@@ -907,6 +938,37 @@ static void workspace_tool_tests() {
     const std::string capped = cap_text(std::string(10, 'a') + "\xC3\xA9", 11);
     check(capped.compare(0, 11, std::string(10, 'a') + "\n") == 0 && capped.find("2 more bytes") != std::string::npos,
           "a cap never splits a character and says what it left out");
+}
+
+// Область доступа к хранилищу: список полон только внутри того, что процесс видит.
+// При ограниченной области система выкидывает записи ещё до того, как инструмент
+// посмотрит, поэтому пустой результат читается как "в папке ничего нет".
+static void storage_scope_tests() {
+    TempDir ws("scope");
+    const std::string w = ws.path.u8string();
+    spit(ws.path / "notes" / "a.txt", "hello\n");
+    check(storage_scope_full(), "storage scope: full by default, for a caller that passes no flag");
+    const std::string fullG = tool_text(file_glob_search(w, {{"path", "."}}));
+    const std::string fullP = tool_text(grep_search(w, {{"path", "."}, {"pattern", "hello"}}));
+    check(fullG.find(k_storage_scope_note) == std::string::npos &&
+              fullP.find(k_storage_scope_note) == std::string::npos,
+          "storage scope: a full scope says nothing about hiding, in either search");
+    set_storage_scope(false);
+    check(!storage_scope_full(), "storage scope: set_scoped is what the flag does");
+    const std::string scopedG = tool_text(file_glob_search(w, {{"path", "."}}));
+    const std::string scopedP = tool_text(grep_search(w, {{"path", "."}, {"pattern", "hello"}}));
+    check(scopedG.find(k_storage_scope_note) != std::string::npos,
+          "storage scope: a limited glob carries the note, so an empty list is not read as an empty folder");
+    check(scopedP.find(k_storage_scope_note) != std::string::npos,
+          "storage scope: a limited grep carries the note; no match is not proof of absence");
+    check(scopedG.find("notes/a.txt") != std::string::npos && scopedP.find("notes/a.txt:hello") != std::string::npos,
+          "storage scope: the note is added to the result, it does not replace it");
+    check(!file_glob_search(w, {{"path", ".."}}).ok && !grep_search(w, {{"path", ".."}, {"pattern", "x"}}).ok,
+          "storage scope: a folder outside is still refused, note or not");
+    set_storage_scope(true);
+    check(storage_scope_full() && tool_text(file_glob_search(w, {{"path", "."}})).find(k_storage_scope_note) ==
+                                        std::string::npos,
+          "storage scope: back to full, the note goes away");
 }
 
 static void skill_tests() {
@@ -2062,6 +2124,7 @@ int main() {
     classifier_tests();
     diff_tests();
     workspace_tool_tests();
+    storage_scope_tests();
     mcp_tests();
     skill_tests();
     schedule_tests();

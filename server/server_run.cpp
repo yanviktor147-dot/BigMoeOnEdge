@@ -7,6 +7,7 @@
 
 #include "access.h"
 #include "agent_routes.h"
+#include "agent_tools.h"
 #include "app.h"
 #include "atomic_file.h"
 #include "backend_env.h"
@@ -367,6 +368,12 @@ int wire_app(App & app, const Options & o, const StartPaths & paths, bool load_b
     }
 
     app.agent_store = std::make_unique<agent::AgentStore>(data_dir);
+    // What the tools may see, said once at start. The app is the only caller that can ask the OS;
+    // every other caller leaves it unset, which reads as "full" and keeps the old behaviour.
+    agent::set_storage_scope(o.storage_scope != "scoped");
+    if (o.storage_scope == "scoped")
+        std::fprintf(stderr,
+                     "storage access is scoped: folder listings hide files this app did not create\n");
     for (const std::string & w : app.agent_store->load())
         std::fprintf(stderr, "warning: %s\n", w.c_str());
     {

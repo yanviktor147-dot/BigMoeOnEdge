@@ -77,6 +77,14 @@ class ServerProcess(private val ctx: Context) {
             "--chat-only",
         )
         if (port > 0) argv += listOf("--port", port.toString())
+        // Что видят инструменты. Ниже R вопроса нет: чтение общей памяти — разрешение,
+        // выданное при установке, и любой список файлов полон. Начиная с R человек выдаёт
+        // «Доступ ко всем файлам» в настройках, а пока не выдал — система прячет из списков
+        // все файлы, созданные не этим приложением. Движку это сообщается, чтобы при пустом
+        // поиске он говорил об этом, а не молчал «ничего не найдено» (agent_tools.h).
+        val allFiles = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R ||
+            android.os.Environment.isExternalStorageManager()
+        argv += listOf("--storage-scope", if (allFiles) "full" else "scoped")
         // The other places a model can sit: the server lists what they hold and loads it in place.
         for (d in ModelManager.scanDirs(ctx)) argv += listOf("--scan-dir", d.absolutePath)
 

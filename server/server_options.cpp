@@ -277,6 +277,19 @@ const std::vector<ServerOption> & server_options() {
                          return std::string();
                      },
                      nullptr});
+        r.push_back({{flag::storage_scope},
+                     V::Text,
+                     "--storage-scope S",
+                     "full or scoped: whether this process may read all files. Scoped says\n"
+                     "so in every listing, since the system then hides what it did not\n"
+                     "create (default full; the Android app passes what the OS told it)",
+                     [](Options & o, const std::string & v) {
+                         if (v != "full" && v != "scoped")
+                             return std::string(flag::storage_scope) + " takes full or scoped";
+                         o.storage_scope = v;
+                         return std::string();
+                     },
+                     nullptr});
         r.push_back({{flag::autoload},
                      V::None,
                      "--autoload",
