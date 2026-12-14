@@ -188,7 +188,7 @@ fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
                             },
                             badge = {
                                 Box {
-                                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More", tint = tokens.onShellMuted) }
+                                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = Words.t("chat.more"), tint = tokens.onShellMuted) }
                                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                         DropdownMenuItem(text = { Text(Words.t("conversation.rename")) }, leadingIcon = { Icon(Icons.Filled.Edit, null) }, onClick = { menu = false; renaming = c })
                                         DropdownMenuItem(text = { Text(Words.t("action.delete")) }, leadingIcon = { Icon(Icons.Filled.Delete, null) }, onClick = { menu = false; confirmDelete = c })
@@ -226,8 +226,8 @@ fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
     confirmDelete?.let { c ->
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
-            title = { Text("Delete this conversation?") },
-            text = { Text("\"${c.title.ifEmpty { "New chat" }}\" and everything in it is removed from the engine.") },
+            title = { Text(Words.t("chat.delete.title")) },
+            text = { Text(Words.t("chat.delete.body", "title" to c.title.ifEmpty { Words.t("chat.newChat") })) },
             confirmButton = { TextButton(onClick = { Chat.delete(c.id); confirmDelete = null }) { Text(Words.t("action.delete"), color = tokens.err) } },
             dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(Words.t("action.cancel")) } },
         )
@@ -419,9 +419,9 @@ private fun EmptyChat(unsupported: Boolean) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (unsupported) {
-            Text("This engine keeps no conversations.", style = MaterialTheme.typography.titleMedium)
+            Text(Words.t("chat.noConversations"), style = MaterialTheme.typography.titleMedium)
             Text(
-                "The server this app started does not offer conversations. Update the app to a build that carries them.",
+                Words.t("chat.noConversations.help"),
                 style = MaterialTheme.typography.bodyMedium, color = tokens.muted, textAlign = TextAlign.Center,
             )
             return@Column
@@ -464,7 +464,7 @@ private fun ErrorCard(err: String, code: String, ctx: Pair<Int, Pair<String, Str
         val contextFull = code == ApiException.CODE_CONTEXT_FULL
         if (contextFull) {
             Text(
-                "The conversation has filled the model's context" + (ctx?.let { " of ${it.first} tokens" } ?: "") + ".",
+                Words.t("chat.contextFull") + (ctx?.let { Words.t("chat.contextFull.tokens", "n" to it.first) } ?: "") + ".",
                 style = MaterialTheme.typography.bodySmall, color = tokens.muted,
             )
         }
@@ -486,11 +486,11 @@ private fun ErrorCard(err: String, code: String, ctx: Pair<Int, Pair<String, Str
 @Composable
 private fun DecisionCard(d: io.bigmoeonedge.app.engine.DecisionUi, onOpenModels: () -> Unit) {
     BmoeCard(padding = 12.dp) {
-        Text("Choose: " + d.question, style = MaterialTheme.typography.titleSmall)
+        Text(Words.t("chat.choose") + d.question, style = MaterialTheme.typography.titleSmall)
         when {
             d.running -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                Text("Reading the options…", style = MaterialTheme.typography.bodySmall, color = tokens.muted)
+                Text(Words.t("chat.readingOptions"), style = MaterialTheme.typography.bodySmall, color = tokens.muted)
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = { Decisions.stop() }) { Text(Words.t("status.stop")) }
             }
@@ -610,7 +610,7 @@ private fun Composer() {
             takePicture.launch(uri)
         } catch (_: ActivityNotFoundException) {
             cameraUri = null
-            imageError = "No camera app is installed"
+            imageError = Words.t("chat.noCamera")
         }
     }
 

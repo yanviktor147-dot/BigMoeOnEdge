@@ -50,7 +50,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.Locale
 
 /** What a delete removes, asked before it happens: by the server for its own directory, by the app elsewhere. */
 private data class DeleteTarget(val title: String, val files: List<File>, val serverName: String?)
@@ -107,7 +106,7 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
         focusId = e.id
     }
     fun download(e: CatalogEntry) = scope.launch {
-        runCatching { startEntry(e) }.onFailure { say("${e.title}: ${it.message ?: "download failed to start"}") }
+        runCatching { startEntry(e) }.onFailure { say("${e.title}: ${it.message ?: Words.t("models.startFailed")}") }
     }
     // A model added from a repository or a link is a catalog entry like the others, downloaded in the
     // same breath; a download that does not start throws back to the card that asked.
@@ -151,7 +150,7 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
         getting = getting + m.id
         Engine.discoverAdd(m, check?.picked?.name ?: m.name)
             .mapCatching { added(it) }
-            .onFailure { say("${m.title}: ${it.message ?: "download failed to start"}") }
+            .onFailure { say("${m.title}: ${it.message ?: Words.t("models.startFailed")}") }
         getting = getting - m.id
     }
     val advisorAction: @Composable (String, ModelCheck?) -> Unit = { id, check ->
@@ -162,7 +161,7 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
             busy = id in getting,
             canLoad = canLoad,
             progress = { e -> ModelDownloader.entryProgress(context, e, progress) },
-            onLoad = { path -> scope.launch { Engine.load(path).onFailure { say(it.message ?: "load failed") } } },
+            onLoad = { path -> scope.launch { Engine.load(path).onFailure { say(it.message ?: Words.t("models.loadFailedShort")) } } },
             onDownload = { download(it) },
             onGetFound = { m -> getFound(m, check) },
         )
@@ -192,7 +191,7 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
         ) {
             EngineDown(engine)
             if (engine.info?.state == "error") {
-                Text("Last load failed: ${engine.info?.error.orEmpty()}", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                Text(Words.t("models.loadFailed") + " " + engine.info?.error.orEmpty(), color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
             }
             if (engine.loading) {
                 // Seconds since the load began, so a long load reads as progress rather than as a hang.
@@ -209,7 +208,7 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
                 val planning = engine.info?.state == "planning"
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Text((if (planning) "Measuring this phone, then loading" else Words.t("buddy.loading")) + ", $elapsed s", fontSize = 13.sp)
+                    Text((if (planning) Words.t("status.planning") else Words.t("buddy.loading")) + ", " + Words.t("status.elapsed", "s" to elapsed), fontSize = 13.sp)
                 }
                 if (planning) PlanProgressCard(engine.planProgress)
             }
@@ -217,7 +216,7 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
                 // A model opened from outside the listed places has no row to carry these.
                 if (rows.none { it.state == RowState.LOADED }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Loaded: ${m.name}", fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text(Words.t("models.loaded") + " " + m.name, fontSize = 13.sp, modifier = Modifier.weight(1f))
                         TextButton(shape = Corner, onClick = { scope.launch { Engine.unload() } }) { Text(Words.t("models.unload")) }
                         TextButton(shape = Corner, onClick = onOpenChat) { Text(Words.t("models.goToChat")) }
                     }
@@ -232,7 +231,7 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
                     modelsDir = models?.modelsDir.orEmpty(),
                     followed = r.entry != null && r.entry.id == focusId,
                     canLoad = canLoad,
-                    onLoad = { path -> scope.launch { Engine.load(path).onFailure { say(it.message ?: "load failed") } } },
+                    onLoad = { path -> scope.launch { Engine.load(path).onFailure { say(it.message ?: Words.t("models.loadFailedShort")) } } },
                     onUnload = { scope.launch { Engine.unload() } },
                     onOpenChat = onOpenChat,
                     onDownload = { download(it) },
@@ -242,32 +241,32 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
                             refreshKey++ // the kept .part turns the row into Resume
                         }
                     },
-                    onDeletePartial = { e -> scope.launch { Engine.deletePartial(e.id).onFailure { say(it.message ?: "could not delete the partial download") } } },
+                    onDeletePartial = { e -> scope.launch { Engine.deletePartial(e.id).onFailure { say(it.message ?: Words.t("models.deletePartialFailed")) } } },
                     onDelete = r.local?.takeIf { m -> r.deleteName != null || ModelManager.canDelete(m.files.map(::File)) }?.let { m -> { askDelete(r.title, m, r.deleteName) } },
-                    onForget = { e -> scope.launch { Engine.removeAdded(e.id).onFailure { say(it.message ?: "could not forget it") } } },
+                    onForget = { e -> scope.launch { Engine.removeAdded(e.id).onFailure { say(it.message ?: Words.t("models.forgetFailed")) } } },
                 )
             }
 
             when {
-                models == null -> Text("Waiting for the engine…", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                models == null -> Text(Words.t("models.waitingEngine"), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 empty -> {
                     Section(Words.t("models.another"))
                     Steps(
                         listOf(
-                            "Find a model: search by name, or paste a repository.",
-                            "Check it fits here: the server reads its header and measures it against this phone, before any download.",
-                            "Download, then Load: Load appears on its row when it is done.",
+                            Words.t("models.first.find") + Words.t("models.first.find.how"),
+                            Words.t("hf.check") + Words.t("models.first.check.how"),
+                            Words.t("models.first.download") + Words.t("models.first.download.how"),
                         ),
                     )
                     HuggingFaceSection(onAdded = added)
                     if (offered.isNotEmpty()) {
                         HorizontalDivider()
-                        Section("For this phone")
+                        Section(Words.t("advisor.title"))
                         AdvisorSection(offered, checks, advisorAction)
                     }
-                    Text("Or a direct link to a gguf", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                    Text(Words.t("models.orLink"), fontWeight = FontWeight.Medium, fontSize = 14.sp)
                     LinkImport(onAdded = { e -> startEntry(e) })
-                    OutlinedButton(shape = Corner, onClick = { import.pick() }, modifier = Modifier.fillMaxWidth()) { Text("Or pick a gguf on the phone") }
+                    OutlinedButton(shape = Corner, onClick = { import.pick() }, modifier = Modifier.fillMaxWidth()) { Text(Words.t("models.pickOnPhone")) }
                 }
                 else -> {
                     // Any model on the site, first: the list below is what this phone is offered, never all there is.
@@ -275,7 +274,7 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
                     HuggingFaceSection(onAdded = added)
                     if (offered.isNotEmpty()) {
                         HorizontalDivider()
-                        Section("For this phone")
+                        Section(Words.t("advisor.title"))
                         AdvisorSection(offered, checks, advisorAction)
                     }
                     HorizontalDivider()
@@ -283,7 +282,7 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
                     yours.forEach { rowView(it) }
                     strays.forEach { (name, p) -> DownloadProgress(p, onCancel = { ModelDownloader.cancel(context, name) }) }
                     if (companions.isNotEmpty()) {
-                        Hint("${companions.size} companion ${if (companions.size == 1) "file" else "files"}: not models to load, by their headers.")
+                        Hint(Words.tp("models.companions", companions.size))
                         companions.forEach { m ->
                             CompanionRow(m, onDelete = m.takeIf { serverDeleteName(it, models.modelsDir) != null || ModelManager.canDelete(it.files.map(::File)) }
                                 ?.let { { askDelete(m.name, m, serverDeleteName(m, models.modelsDir)) } })
@@ -291,13 +290,13 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
                     }
                     HorizontalDivider()
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Any other model", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                        Text(Words.t("models.otherTitle"), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
                         TextButton(shape = Corner, onClick = { otherOpen = !otherOpen }) { Text(if (otherOpen) Words.t("network.hide") else Words.t("network.show")) }
                     }
                     if (otherOpen) {
-                        Hint("A direct link to a gguf, or a file already on the phone.")
+                        Hint(Words.t("models.linkHint"))
                         LinkImport(onAdded = { e -> startEntry(e) })
-                        OutlinedButton(shape = Corner, onClick = { import.pick() }, modifier = Modifier.fillMaxWidth()) { Text("Pick a file") }
+                        OutlinedButton(shape = Corner, onClick = { import.pick() }, modifier = Modifier.fillMaxWidth()) { Text(Words.t("models.pickFile")) }
                     }
                 }
             }
@@ -305,12 +304,12 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
 
             models?.let { m ->
                 Text(
-                    (if (whereOpen) "v" else ">") + "  Where models live",
+                    (if (whereOpen) "v" else ">") + "  " + Words.t("models.where"),
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth().clickable { whereOpen = !whereOpen }.padding(vertical = 4.dp),
                 )
                 if (whereOpen) {
-                    Hint("Downloads and imports land in this app's own storage, where streamed reads run fastest:")
+                    Hint(Words.t("models.storageHint"))
                     Text(m.modelsDir, fontFamily = MonoFont, fontSize = 11.sp)
                     if (m.scanDirs.isNotEmpty()) {
                         Hint(Words.t("folders.alsoListed"))
@@ -327,10 +326,10 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
         val isLoaded = t.files.any { it.absolutePath == loadedPath }
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("Delete ${t.title}?") },
+            title = { Text(Words.t("models.delete.title", "title" to t.title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (isLoaded) Text("This model is loaded. Unload it first.", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                    if (isLoaded) Text(Words.t("models.delete.loaded"), color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
                     t.files.forEach { f -> Text("${f.name}, ${formatBytes(f.length())}", fontSize = 12.sp) }
                 }
             },
@@ -341,10 +340,10 @@ fun ModelsScreen(modifier: Modifier = Modifier, onOpenChat: () -> Unit = {}) {
                         scope.launch {
                             val name = t.serverName
                             if (name != null) {
-                                Engine.deleteLocal(name).onFailure { say(it.message ?: "could not delete it") }
+                                Engine.deleteLocal(name).onFailure { say(it.message ?: Words.t("models.deleteFailed")) }
                             } else {
                                 val kept = withContext(Dispatchers.IO) { t.files.filter { it.exists() && !it.delete() } }
-                                if (kept.isNotEmpty()) say("Could not delete ${kept.joinToString { it.name }}")
+                                if (kept.isNotEmpty()) say(Words.t("models.deleteKept", "names" to kept.joinToString { it.name }))
                             }
                             deleteTarget = null
                             refreshKey++
@@ -433,13 +432,13 @@ private fun ModelRow(
                 formatBytes(size),
                 m?.arch?.ifEmpty { null },
                 // How it runs is the header's to say: nothing while shards are missing or it is unread.
-                m?.takeIf { it.complete && it.arch.isNotEmpty() }?.let { if (it.streamable) "streams" else "not a MoE this build streams" },
-                m?.takeIf { r.state == RowState.INCOMPLETE || r.state == RowState.PARTIAL }?.let { "${it.files.size} of ${it.shards} shards here" }
-                    ?: m?.shards?.takeIf { it > 1 }?.let { "$it shards" },
+                m?.takeIf { it.complete && it.arch.isNotEmpty() }?.let { if (it.streamable) Words.t("models.streamable") else Words.t("models.notStreamable") },
+                m?.takeIf { r.state == RowState.INCOMPLETE || r.state == RowState.PARTIAL }?.let { Words.t("models.shardsHere", "held" to it.files.size, "total" to it.shards) }
+                    ?: m?.shards?.takeIf { it > 1 }?.let { Words.t("models.shards", "n" to it) },
                 m?.name?.takeIf { it != r.title },
-                m?.folder?.ifEmpty { null }?.let { "in $it" },
-                m?.dir?.takeIf { it.isNotEmpty() && it != modelsDir }?.let { "in $it" },
-                e?.added?.takeIf { it }?.let { "added" },
+                m?.folder?.ifEmpty { null }?.let { Words.t("models.in") + " " + it },
+                m?.dir?.takeIf { it.isNotEmpty() && it != modelsDir }?.let { Words.t("models.in") + " " + it },
+                e?.added?.takeIf { it }?.let { Words.t("models.added") },
             ).joinToString(", "),
             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -450,7 +449,7 @@ private fun ModelRow(
                 LinearProgressIndicator(progress = { (e.received.toFloat() / e.bytes).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
             }
         }
-        if (failure != null) Text("Download failed: $failure", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+        if (failure != null) Text(Words.t("models.downloadFailedShort", "failure" to failure), fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
                 r.state == RowState.LOADED && m != null -> {
@@ -500,7 +499,7 @@ private fun AdvisorAction(
         row?.state == RowState.LOADED -> Text(Words.t("models.state.loaded"), fontSize = 13.sp, color = muted)
         row?.state == RowState.ON_DEVICE && local != null ->
             Button(shape = Corner, colors = primaryButtonColors(), onClick = { onLoad(local.path) }, enabled = canLoad) { Text(Words.t("models.load")) }
-        row?.state == RowState.ON_DEVICE -> Text("On this phone", fontSize = 13.sp, color = muted)
+        row?.state == RowState.ON_DEVICE -> Text(Words.t("models.state.on_disk"), fontSize = 13.sp, color = muted)
         row?.state == RowState.DOWNLOADING -> {
             val p = entry?.let(progress)
             Text(
@@ -521,7 +520,7 @@ private fun CompanionRow(m: LocalModel, onDelete: (() -> Unit)?) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(m.name, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Hint(listOfNotNull(FileRole.label(m.role), formatBytes(m.bytes), m.arch.ifEmpty { null }, m.folder.ifEmpty { null }?.let { "in $it" }).joinToString(", "))
+            Hint(listOfNotNull(FileRole.label(m.role), formatBytes(m.bytes), m.arch.ifEmpty { null }, m.folder.ifEmpty { null }?.let { Words.t("models.in") + " " + it }).joinToString(", "))
         }
         if (onDelete != null) TextButton(shape = Corner, onClick = onDelete) { Text(Words.t("action.delete"), color = MaterialTheme.colorScheme.error) }
     }
@@ -543,8 +542,8 @@ private fun LinkImport(onAdded: suspend (CatalogEntry) -> Unit) {
         busy = true
         error = ""
         Engine.addUrl(url.trim()).fold(
-            onSuccess = { e -> runCatching { onAdded(e) }.onSuccess { url = "" }.onFailure { error = it.message ?: "download failed to start" } },
-            onFailure = { error = it.message ?: "the link was refused" },
+            onSuccess = { e -> runCatching { onAdded(e) }.onSuccess { url = "" }.onFailure { error = it.message ?: Words.t("models.startFailed") } },
+            onFailure = { error = it.message ?: Words.t("models.linkRefused") },
         )
         busy = false
     }
@@ -553,13 +552,13 @@ private fun LinkImport(onAdded: suspend (CatalogEntry) -> Unit) {
         val focus = LocalFocusManager.current
         OutlinedTextField(
             value = url, onValueChange = { url = it },
-            label = { Text("https://…/model.gguf") },
+            label = { Text(Words.t("url.placeholder")) },
             singleLine = true, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = { if (canAdd) { focus.clearFocus(); add() } }),
         )
         Button(shape = Corner, colors = primaryButtonColors(), onClick = { add() }, enabled = canAdd, modifier = Modifier.fillMaxWidth()) {
-            Text(if (busy) "Checking the link…" else Words.t("metrics.records.download"))
+            Text(if (busy) Words.t("url.checking") else Words.t("metrics.records.download"))
         }
         Hint(Words.t("url.help"))
         if (error.isNotEmpty()) Text(error, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
@@ -572,10 +571,15 @@ private fun DownloadProgress(p: ModelDownloader.Progress, onCancel: (() -> Unit)
     if (showName) Text(p.name, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Text(
         when {
-            p.state == ModelDownloader.State.PAUSED -> p.reason ?: "paused"
-            pct != null -> String.format(Locale.US, "%d%% (%d / %d MiB)", (pct * 100).toInt(), p.downloadedBytes shr 20, p.totalBytes shr 20)
-            p.downloadedBytes > 0 -> String.format(Locale.US, "%d MiB", p.downloadedBytes shr 20)
-            else -> "Starting…"
+            p.state == ModelDownloader.State.PAUSED -> p.reason ?: Words.t("models.paused")
+            pct != null -> Words.t(
+                "models.progressMiB",
+                "pct" to (pct * 100).toInt(),
+                "got" to (p.downloadedBytes shr 20),
+                "total" to (p.totalBytes shr 20),
+            )
+            p.downloadedBytes > 0 -> Words.t("models.sizeMiB", "mib" to (p.downloadedBytes shr 20))
+            else -> Words.t("hf.starting")
         },
         fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
     )

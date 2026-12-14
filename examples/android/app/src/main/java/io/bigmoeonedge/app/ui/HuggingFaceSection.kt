@@ -131,7 +131,7 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
             }
         }
         Text(
-            "A model's name to search for, or a repository. The server lists the repository's gguf files, reads the header of the one you pick before any download, and says whether it fits here.",
+            Words.t("hf.lead"),
             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         // The keyboard's own key finds, as the button does and on the same terms; the keyboard then
@@ -141,7 +141,7 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
         val find = KeyboardActions(onSearch = { if (canList) { focus.clearFocus(); list() } })
         OutlinedTextField(
             value = repo, onValueChange = { repo = it },
-            label = { Text("Search, or owner/name, or a huggingface.co link") },
+            label = { Text(Words.t("hf.repo.placeholder")) },
             singleLine = true, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = find,
         )
@@ -150,7 +150,7 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
                 colors = primaryButtonColors(),
                 shape = Corner, onClick = { list() },
                 enabled = canList, modifier = Modifier.weight(1f),
-            ) { Text(if (busy == "list") "Looking…" else Words.t("hf.step.find")) }
+            ) { Text(if (busy == "list") Words.t("hf.looking") else Words.t("hf.step.find")) }
             OutlinedButton(shape = Corner, onClick = { askToken = !askToken }, modifier = Modifier.weight(1f)) {
                 Text(if (askToken) Words.t("hf.token.hide") else Words.t("metrics.column.step"))
             }
@@ -158,8 +158,8 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
         if (askToken) {
             OutlinedTextField(
                 value = token, onValueChange = { token = it },
-                label = { Text("Access token, for a gated or private repository") },
-                supportingText = { Text("Used for these requests and kept nowhere.", fontSize = 11.sp) },
+                label = { Text(Words.t("hf.token.label")) },
+                supportingText = { Text(Words.t("hf.token.help"), fontSize = 11.sp) },
                 singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = find,
             )
@@ -168,7 +168,7 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
 
         hits?.takeIf { models == null }?.let { found ->
             if (found.isEmpty()) {
-                Text("No repository with gguf files matches \"$repo\".", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(Words.t("hf.repoNone", "repo" to repo), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 found.forEach { h ->
                     Column(
@@ -180,9 +180,9 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
                         Text(h.id, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
                             listOfNotNull(
-                                "${h.downloads} downloads", "${h.likes} likes",
-                                FileRole.isoDate(h.modified).takeIf { it.isNotEmpty() }?.let { "updated $it" },
-                                if (h.gated) "gated: needs a token" else null,
+                                Words.t("hf.hit.stats", "downloads" to h.downloads, "likes" to h.likes),
+                                FileRole.isoDate(h.modified).takeIf { it.isNotEmpty() }?.let { Words.t("hf.hit.updated", "date" to it) },
+                                if (h.gated) Words.t("hf.gated.title") else null,
                             ).joinToString(", "),
                             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -201,7 +201,7 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
                 }
             }
             if (list.isEmpty()) {
-                Text("No gguf files in $listed.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(Words.t("hf.noFiles") + " $listed.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 // Files whose names suggest a projector or a draft head go after the models, folded:
                 // the name is only a hint, so they can still be checked, and the header then decides.
@@ -221,8 +221,8 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
                                 listOfNotNull(
                                     m.quant.takeIf { it.isNotEmpty() },
                                     "~${formatBytes(m.bytes)}",
-                                    if (m.count > 1) "${m.count} shards" else null,
-                                    if (!m.complete) "incomplete" else null,
+                                    if (m.count > 1) Words.t("models.shards", "n" to m.count) else null,
+                                    if (!m.complete) Words.t("models.state.incomplete") else null,
                                 ).joinToString(", "),
                                 fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -233,8 +233,8 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
                 if (companions.isNotEmpty()) {
                     TextButton(shape = Corner, onClick = { companionsOpen = !companionsOpen }, contentPadding = PaddingValues(horizontal = 0.dp)) {
                         Text(
-                            "${companions.size} companion ${if (companions.size == 1) "file" else "files"} (projectors, draft heads, going by their names; Check reads the header)" +
-                                if (companionsOpen) "" else ", show",
+                            Words.tp("hf.companions", companions.size, "n" to companions.size) +
+                                if (companionsOpen) "" else Words.t("hf.companions.show"),
                             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -260,29 +260,51 @@ fun HuggingFaceSection(onAdded: suspend (id: String) -> Unit) {
                 Chip(f.mode, tone)
             }
             if (f.readable) {
+                val fact = { key: String, value: String -> Words.t(key) + ": " + value }
                 val lines = buildList {
-                    add("Architecture: ${f.arch.ifEmpty { "?" }}")
-                    if (FileRole.isCompanion(f.role)) add("What it is: ${FileRole.label(f.role)}")
-                    add(if (f.isMoe) "Experts: ${f.nExpert}, ${f.nExpertUsed} per token" else "Experts: none (dense)")
+                    add(fact("hf.fact.arch", f.arch.ifEmpty { "?" }))
+                    if (FileRole.isCompanion(f.role)) add(fact("hf.fact.what", FileRole.label(f.role)))
+                    add(
+                        fact(
+                            "hf.fact.experts",
+                            if (f.isMoe) Words.t("hf.fact.experts.value", "n" to f.nExpert, "used" to f.nExpertUsed)
+                            else Words.t("hf.fact.dense"),
+                        ),
+                    )
                     if (f.streamable) {
-                        add("Layers: ${f.nLayer} (${f.nMoeLayer} with experts)")
-                        add("Resident: ~${formatBytes(f.denseBytes)}")
-                        add("Experts on flash: ~${formatBytes(f.expertBytes)}, ~${f.tokenCycleBytes shr 20} MiB a token")
+                        add(fact("hf.fact.layers", Words.t("hf.fact.layers.value", "n" to f.nLayer, "moe" to f.nMoeLayer)))
+                        add(fact("hf.fact.resident", "~" + formatBytes(f.denseBytes)))
+                        add(
+                            fact(
+                                "hf.fact.flash",
+                                Words.t(
+                                    "hf.fact.flash.value",
+                                    "size" to "~" + formatBytes(f.expertBytes),
+                                    "token" to "~${f.tokenCycleBytes shr 20} MiB",
+                                ),
+                            ),
+                        )
                     }
-                    add("On disk: ~${formatBytes(f.bytes)}" + if (f.files > 1) " in ${f.files} files" else "")
+                    add(
+                        fact(
+                            "hf.fact.disk",
+                            if (f.files > 1) Words.t("hf.fact.disk.files", "size" to "~" + formatBytes(f.bytes), "n" to f.files)
+                            else "~" + formatBytes(f.bytes),
+                        ),
+                    )
                 }
                 lines.forEach { Text(it, fontSize = 12.sp) }
             }
             Text(f.memory, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(f.disk, fontSize = 12.sp, color = if (f.downloadable) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
             if (added.isNotEmpty()) {
-                Text("Downloading: follow it in Your models; Load appears on its row when it is done.", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                Text(Words.t("hf.downloading.note"), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
             } else {
                 Button(
                     colors = primaryButtonColors(),
                     shape = Corner, onClick = { add() },
                     enabled = f.downloadable && chosen.complete && busy.isEmpty(), modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (busy == "add") "Starting…" else Words.t("metrics.records.download")) }
+                ) { Text(if (busy == "add") Words.t("hf.starting") else Words.t("metrics.records.download")) }
                 if (!chosen.complete) Hint(Words.t("hf.shardsMissing"))
             }
         }

@@ -53,11 +53,11 @@ fun AdvisorSection(
     val hidden = rows.size - shown.size
     var open by rememberSaveable { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Hint("Each model checked against this phone before any download: whether it fits, and how fast it would answer here.")
+        Hint(Words.t("advisor.lead"))
         if (entries.any { checks[it.id] == null || checks[it.id] == CheckState.Pending }) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                Hint("Checking each model against this phone…")
+                Hint(Words.t("advisor.checking"))
             }
         }
         shown.forEach { r ->
@@ -69,7 +69,7 @@ fun AdvisorSection(
         }
         if (hidden > 0 || showAll) {
             TextButton(shape = Corner, onClick = { showAll = !showAll }, contentPadding = PaddingValues(horizontal = 0.dp)) {
-                Text(if (showAll) Words.t("advisor.showGood") else "Show $hidden more that would be slow or not fit here", fontSize = 13.sp)
+                Text(if (showAll) Words.t("advisor.showGood") else Words.t("advisor.showAll", "n" to hidden), fontSize = 13.sp)
             }
         }
     }

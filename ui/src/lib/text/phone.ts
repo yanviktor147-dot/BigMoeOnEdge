@@ -73,4 +73,8 @@ export const phone = {
   'machine.source.policy': 'Rule',
   'machine.source.operator': 'Your setting',
   'machine.source.unprobed': 'Not measured yet',
+  'advisor.title': 'For this phone',
+  'advisor.lead': 'Each model checked against this phone before any download: whether it fits, and how fast it would answer here.',
+  'advisor.checking': 'Checking each model against this phone…',
+  'models.state.on_disk': 'On this phone',
 } as const;

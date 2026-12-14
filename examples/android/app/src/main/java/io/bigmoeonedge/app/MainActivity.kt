@@ -101,14 +101,14 @@ private val MachineIcon: ImageVector = ImageVector.Builder("machine", 24.dp, 24.
 
 /** A screen and the bar item that shows it as current: Metrics has no item of its own, it sits under Settings. */
 private enum class Screen(val label: String, val icon: ImageVector?) {
-    CHAT("Chat", Icons.Filled.Email),
+    CHAT(Words.t("nav.chat"), Icons.Filled.Email),
     /** The plan, shown as the machine it runs on (docs/screens.md, "Wizard (the plan)"). */
     PLAN(Words.t("nav.plan"), MachineIcon),
-    MODELS("Models", Icons.AutoMirrored.Filled.List),
-    SETTINGS("Settings", Icons.Filled.Settings),
-    METRICS("Metrics", null),
+    MODELS(Words.t("nav.models"), Icons.AutoMirrored.Filled.List),
+    SETTINGS(Words.t("nav.settings"), Icons.Filled.Settings),
+    METRICS(Words.t("settings.section.metrics"), null),
     /** The first run: getting a first model onto the phone. Under Models, where it would otherwise be found. */
-    SETUP("Get started", null),
+    SETUP(Words.t("nav.setup"), null),
 }
 
 /** The bar item lit while [this] is shown. */

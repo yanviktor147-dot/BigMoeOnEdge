@@ -72,8 +72,10 @@ internal fun LiveCard() {
             }
             val done = t.avgTokensPerSecond > 0
             Text(
-                if (done) String.format(loc, "%.2f tok/s   avg (%d tokens)", t.avgTokensPerSecond, t.step)
-                else String.format(loc, "%.2f tok/s   (token %d/%d)", t.tokensPerSecond, t.step, t.steps),
+                if (done) Words.t("metrics.speedAvg",
+                    "rate" to String.format(loc, "%.2f", t.avgTokensPerSecond), "n" to t.step)
+                else Words.t("metrics.speedNow",
+                    "rate" to String.format(loc, "%.2f", t.tokensPerSecond), "n" to t.step, "total" to t.steps),
                 fontWeight = FontWeight.Bold, fontSize = 18.sp,
             )
             // A model held whole in memory still has its speeds, its time split and its prompt figures:
@@ -84,7 +86,10 @@ internal fun LiveCard() {
             }
             val b = breakdown(t)
             if (b.wallMs > 0.0) {
-                Text(String.format(loc, "%.0f ms/token  →  %.2f tok/s", b.wallMs, 1000.0 / b.wallMs), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(Words.t("metrics.wall",
+                    "ms" to String.format(loc, "%.0f", b.wallMs),
+                    "rate" to String.format(loc, "%.2f", 1000.0 / b.wallMs)),
+                    fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             }
             val last = engine.lastDone?.takeIf { done }
             if (last == null) {
@@ -96,7 +101,7 @@ internal fun LiveCard() {
                     )
                 }
                 if (t.cacheHitPct >= 0) {
-                    Text(String.format(loc, "${Words.t("figure.cache")} %.0f%%", t.cacheHitPct), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(Words.t("metrics.cacheHit", "pct" to String.format(loc, "%.0f", t.cacheHitPct)), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Text(
                         if (t.cacheBudgetMib > 0) Words.t("metrics.cache.budget", "size" to formatMib(t.cacheBudgetMib)) else Words.t("metrics.cache.none"),
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -120,26 +125,29 @@ internal fun LiveCard() {
                 if (hit >= 0) Text("${Words.t("figure.cache")}: ${Words.t("figure.cache.value", "n" to Math.round(hit))}", fontSize = 13.sp)
             }
             if (b.cpuBusyPct >= 0.0) {
-                val diag = String.format(loc, "CPU %.0f%% busy", b.cpuBusyPct) +
-                    if (b.faultsPerToken >= 0.0) String.format(loc, ", %.0f faults/tok", b.faultsPerToken) else ""
+                val diag = Words.t("metrics.cpuBusy", "pct" to String.format(loc, "%.0f", b.cpuBusyPct)) +
+                    if (b.faultsPerToken >= 0.0) Words.t("metrics.faults", "n" to String.format(loc, "%.0f", b.faultsPerToken)) else ""
                 Text(diag, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             engine.cpuTempC?.let { Text(Words.t("metrics.cpuTemp", "temp" to String.format(loc, "%.1f", it)), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (done) {
-                val prefill = if (t.prefillTps > 0) String.format(loc, "prefill %.1f tok/s", t.prefillTps) else ""
-                val ttft = if (t.ttftS >= 0) String.format(loc, "TTFT %.2fs", t.ttftS) else ""
+                val prefill = if (t.prefillTps > 0) Words.t("metrics.prefill", "rate" to String.format(loc, "%.1f", t.prefillTps)) else ""
+                val ttft = if (t.ttftS >= 0) Words.t("metrics.ttft", "s" to String.format(loc, "%.2f", t.ttftS)) else ""
                 if (prefill.isNotEmpty() || ttft.isNotEmpty()) Text(listOf(prefill, ttft).filter { it.isNotEmpty() }.joinToString(", "), fontSize = 13.sp)
-                val read = if (streamed && t.readMib >= 0) String.format(loc, "streamed %.0f MB", t.readMib) else ""
-                val cache = if (streamed && t.cacheResidentMib >= 0) String.format(loc, "cache %.0f/%.0f MiB", t.cacheResidentMib, t.cacheBudgetMib) else ""
+                val read = if (streamed && t.readMib >= 0) Words.t("metrics.streamedMb", "mb" to String.format(loc, "%.0f", t.readMib)) else ""
+                val cache = if (streamed && t.cacheResidentMib >= 0) Words.t("metrics.cacheNow", "res" to String.format(loc, "%.0f", t.cacheResidentMib), "budget" to String.format(loc, "%.0f", t.cacheBudgetMib)) else ""
                 if (read.isNotEmpty() || cache.isNotEmpty()) Text(listOf(read, cache).filter { it.isNotEmpty() }.joinToString(", "), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 // The cache's own account, which a field report could only read from the command line.
-                val again = if (streamed && t.cacheBudgetMib > 0 && t.cacheRereadsPerTok >= 0) String.format(loc, "read again %.1f parts per token", t.cacheRereadsPerTok) else ""
-                val wait = if (streamed && t.readMib > 0 && t.avgFlashWaitMs >= 0) String.format(loc, "waiting for disk %.0f ms per token", t.avgFlashWaitMs) else ""
+                val again = if (streamed && t.cacheBudgetMib > 0 && t.cacheRereadsPerTok >= 0) Words.t("metrics.reread", "n" to String.format(loc, "%.1f", t.cacheRereadsPerTok)) else ""
+                val wait = if (streamed && t.readMib > 0 && t.avgFlashWaitMs >= 0) Words.t("metrics.diskWait", "ms" to String.format(loc, "%.0f", t.avgFlashWaitMs)) else ""
                 if (again.isNotEmpty() || wait.isNotEmpty()) Text(listOf(again, wait).filter { it.isNotEmpty() }.joinToString(", "), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (t.mtpDecodes > 0 && t.mtpDrafted > 0) {
                     Text(
-                        String.format(loc, "guessing: %d/%d kept (%.0f%%), %.2f tok per pass, %.2f tok/s real",
-                            t.mtpAccepted, t.mtpDrafted, t.mtpAcceptancePct, t.mtpTokensPerDecode, t.effectiveTokensPerSecond),
+                        Words.t("metrics.guessing",
+                            "a" to t.mtpAccepted, "b" to t.mtpDrafted,
+                            "pct" to String.format(loc, "%.0f", t.mtpAcceptancePct),
+                            "t" to String.format(loc, "%.2f", t.mtpTokensPerDecode),
+                            "r" to String.format(loc, "%.2f", t.effectiveTokensPerSecond)),
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

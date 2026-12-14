@@ -7,6 +7,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import io.bigmoeonedge.app.data.Tone
+import io.bigmoeonedge.app.text.Words
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -135,11 +136,11 @@ fun EngineDown(engine: io.bigmoeonedge.app.engine.EngineUi) {
     if (engine.serverUp) return
     val why = engine.serverError?.lineSequence()?.firstOrNull()?.take(120)
     if (why == null) {
-        Text("Starting the engine…", color = tokens.muted, fontSize = 13.sp)
+        Text(Words.t("engine.starting"), color = tokens.muted, fontSize = 13.sp)
         return
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(why, color = tokens.err, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        OutlinedButton(shape = Corner, onClick = { io.bigmoeonedge.app.engine.Engine.start(context) }) { Text("Start engine") }
+        OutlinedButton(shape = Corner, onClick = { io.bigmoeonedge.app.engine.Engine.start(context) }) { Text(Words.t("engine.start")) }
     }
 }

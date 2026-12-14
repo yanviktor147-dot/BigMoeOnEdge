@@ -525,8 +525,8 @@ private fun Swatch(p: Palette) {
 private fun AppSettings(serverUp: Boolean) {
     val context = LocalContext.current
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedButton(shape = Corner, onClick = { Engine.stop(context) }, enabled = serverUp, modifier = Modifier.weight(1f)) { Text("Stop engine") }
-        OutlinedButton(shape = Corner, onClick = { Engine.start(context) }, enabled = !serverUp, modifier = Modifier.weight(1f)) { Text("Start engine") }
+        OutlinedButton(shape = Corner, onClick = { Engine.stop(context) }, enabled = serverUp, modifier = Modifier.weight(1f)) { Text(Words.t("engine.stop")) }
+        OutlinedButton(shape = Corner, onClick = { Engine.start(context) }, enabled = !serverUp, modifier = Modifier.weight(1f)) { Text(Words.t("engine.start")) }
     }
 }
 
