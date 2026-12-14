@@ -55,11 +55,17 @@ class TurnFiguresTest {
         val f = TurnFigures.of(web(), 16384, 13.9)
         assertEquals(listOf("speed", "time", "cache", "prompt", "context"), f.map { it.id })
         val by = f.associateBy { it.id }
-        assertEquals("10.0 tok/s, plan expected 13.9", by.getValue("speed").value)
-        assertEquals("computing 70%, waiting for the disk 15%, managing the cache 2%, other 13%", by.getValue("time").value)
-        assertEquals("81 of every 100 parts", by.getValue("cache").value)
-        assertEquals("900 of 16,384 tokens", by.getValue("context").value)
-        assertEquals("13.6 tok/s, 17 tokens in 1.3 s", by.getValue("prompt").value)
+        // The numbers are what this test pins; the words come from the shared dictionary, so a
+        // translated app does not fail its own tests.
+        assertEquals(Words.t("figure.rate", "rate" to "10.0") + Words.t("figure.speed.expected", "rate" to "13.9"), by.getValue("speed").value)
+        assertEquals(
+            listOf("compute" to 70, "disk" to 15, "mgmt" to 2, "other" to 13)
+                .joinToString(", ") { (key, pct) -> Words.t("figure.time.$key", "pct" to pct) },
+            by.getValue("time").value,
+        )
+        assertEquals(Words.t("figure.cache.value", "n" to 81), by.getValue("cache").value)
+        assertEquals(Words.t("figure.context.value", "used" to "900", "total" to "16,384"), by.getValue("context").value)
+        assertEquals(Words.t("figure.prompt.value", "rate" to "13.6", "n" to 17, "s" to "1.3"), by.getValue("prompt").value)
         // No figure but the time split is a percentage.
         assertEquals(emptyList<Any>(), f.filter { it.id != "time" && it.value.contains('%') })
         f.forEach { assertTrue(it.hint.isNotEmpty()) }
@@ -74,22 +80,22 @@ class TurnFiguresTest {
         assertEquals("tg 93.9 tok/s, pp 112 tok/s", TurnFigures.line(s))
         val f = TurnFigures.of(s, 16384, null)
         assertEquals(listOf("speed", "time", "prompt", "context"), f.map { it.id })
-        assertEquals("111.6 tok/s, 19 tokens in 0.2 s", f.first { it.id == "prompt" }.value)
-        assertEquals("computing 100%", f.first { it.id == "time" }.value)
+        assertEquals(Words.t("figure.prompt.value", "rate" to "111.6", "n" to 19, "s" to "0.2"), f.first { it.id == "prompt" }.value)
+        assertEquals(Words.t("figure.time.compute", "pct" to 100), f.first { it.id == "time" }.value)
     }
 
     @Test
     fun figuresLeftOutWhenUnknown() {
         val f = TurnFigures.of(web().put("cache_hit_pct", -1), 0, null)
-        assertEquals("10.0 tok/s", f[0].value)
+        assertEquals(Words.t("figure.rate", "rate" to "10.0"), f[0].value)
         assertEquals(listOf("speed", "time", "prompt"), f.map { it.id })
         assertEquals("stopped", TurnFigures.of(web().put("cancelled", true), 0, null).last().id)
         val s = JSONObject("""{"tok_s":3.0,"cache_hit_pct":-1,"prefill_s":0,"n_past":10,"cancelled":true,"mtp_decodes":4,"mtp_drafted":8,"mtp_accepted":6}""")
         val g = TurnFigures.of(s, 0, 0.0)
         assertEquals(listOf("speed", "time", "drafts", "stopped"), g.map { it.id })
         assertEquals("3.0 tok/s", g[0].value)
-        assertEquals("other 100%", g[1].value)
-        assertEquals("6 of 8 guesses", g[2].value)
+        assertEquals(Words.t("figure.time.other", "pct" to 100), g[1].value)
+        assertEquals(Words.t("figure.drafts.value", "kept" to 6, "drafted" to 8), g[2].value)
         assertEquals("", g[3].value)
     }
 

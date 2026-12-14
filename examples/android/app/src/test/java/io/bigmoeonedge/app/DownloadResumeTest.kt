@@ -2,9 +2,11 @@ package io.bigmoeonedge.app
 
 import io.bigmoeonedge.app.data.CatalogEntry
 import io.bigmoeonedge.app.data.bytesStillNeeded
+import io.bigmoeonedge.app.data.formatBytes
 import io.bigmoeonedge.app.data.freeSpaceRefusal
 import io.bigmoeonedge.app.data.httpRefusal
 import io.bigmoeonedge.app.data.resumeLabel
+import io.bigmoeonedge.app.text.Words
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,7 +40,7 @@ class DownloadResumeTest {
 
     @Test
     fun theLabelMatchesTheWebUi() {
-        assertEquals("Resume (13.3 GiB of 43.8 GiB)", resumeLabel(14_230_000_000L, 47_000_000_000L))
+        assertEquals(Words.t("models.resume", "got" to formatBytes(14_230_000_000L), "total" to formatBytes(47_000_000_000L)), resumeLabel(14_230_000_000L, 47_000_000_000L))
     }
 
     @Test
