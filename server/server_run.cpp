@@ -372,8 +372,7 @@ int wire_app(App & app, const Options & o, const StartPaths & paths, bool load_b
     // every other caller leaves it unset, which reads as "full" and keeps the old behaviour.
     agent::set_storage_scope(o.storage_scope != "scoped");
     if (o.storage_scope == "scoped")
-        std::fprintf(stderr,
-                     "storage access is scoped: folder listings hide files this app did not create\n");
+        std::fprintf(stderr, "storage access is scoped: folder listings hide files this app did not create\n");
     for (const std::string & w : app.agent_store->load())
         std::fprintf(stderr, "warning: %s\n", w.c_str());
     {
