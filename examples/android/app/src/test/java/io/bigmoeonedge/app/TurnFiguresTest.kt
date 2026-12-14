@@ -93,7 +93,7 @@ class TurnFiguresTest {
         val s = JSONObject("""{"tok_s":3.0,"cache_hit_pct":-1,"prefill_s":0,"n_past":10,"cancelled":true,"mtp_decodes":4,"mtp_drafted":8,"mtp_accepted":6}""")
         val g = TurnFigures.of(s, 0, 0.0)
         assertEquals(listOf("speed", "time", "drafts", "stopped"), g.map { it.id })
-        assertEquals("3.0 tok/s", g[0].value)
+        assertEquals(Words.t("figure.rate", "rate" to "3.0"), g[0].value)
         assertEquals(Words.t("figure.time.other", "pct" to 100), g[1].value)
         assertEquals(Words.t("figure.drafts.value", "kept" to 6, "drafted" to 8), g[2].value)
         assertEquals("", g[3].value)
