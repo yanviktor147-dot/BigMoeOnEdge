@@ -72,9 +72,12 @@ class ServerProcess(private val ctx: Context) {
             "--models-dir", ModelManager.internalModelsDir(ctx).absolutePath,
             "--catalog", stageCatalog(ctx).absolutePath,
             "--api-key-file", writeKeyFile(ctx, apiKey).absolutePath,
-            // A phone is a chat client: its conversations are plain chat, the agent is the
-            // desktop's (docs/agent.md).
-            "--chat-only",
+            // Форк: на телефоне агент включён. Апстрим передаёт здесь --chat-only — «телефон
+            // это чат-клиент, агент живёт на десктопе»: без агента сервер отдаёт 409 chat_only
+            // на маршруты рабочих пространств и задач и не поднимает инструменты, то есть
+            // пропадает весь смысл форка — внешний клиент (Operit) ходит в этот движок за
+            // shell, файлами и поиском. Встроенный чат от этого не меняется: он tool_calls
+            // всё равно не разбирает, инструменты нужны API.
         )
         if (port > 0) argv += listOf("--port", port.toString())
         // Что видят инструменты. Ниже R вопроса нет: чтение общей памяти — разрешение,
