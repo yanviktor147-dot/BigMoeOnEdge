@@ -211,6 +211,7 @@ fun ChatScreen(modifier: Modifier = Modifier, nav: ChatNav) {
                     IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(Icons.Filled.Menu, contentDescription = Words.t("conversation.list")) }
                 },
                 actions = {
+                    ProviderPicker(chat.open?.route ?: chat.draftRoute, engine.serverUp && !chat.running && !chat.sending)
                     IconButton(onClick = { showSystem = true }) { Icon(Icons.Filled.Info, contentDescription = Words.t("system.show")) }
                     if (chat.open != null) {
                         IconButton(onClick = { Chat.newConversation() }) { Icon(Icons.Filled.Add, contentDescription = Words.t("conversation.new")) }

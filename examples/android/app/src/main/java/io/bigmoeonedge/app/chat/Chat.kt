@@ -335,6 +335,9 @@ object Chat {
 
     /** Whether a message can go now; the reason in the error card when it cannot. */
     private fun canSend(): Boolean {
+        val chat = _state.value
+        val route = chat.open?.route ?: chat.draftRoute
+        if (route.contains("/") && Engine.current.serverUp) return true
         if (Engine.current.ready) return true
         val up = Engine.current.serverUp
         _state.update {

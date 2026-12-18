@@ -122,6 +122,21 @@ class Api(private val baseUrl: String, private val apiKey: String) : Conversatio
 
     // ── conversations (docs/agent.md): held by the server, plain chat under --chat-only ──
 
+    fun ensureProvider(base: String, model: String, key: String): String {
+        val providers = JSONArray(get("/api/providers", QUICK_MS))
+        for (i in 0 until providers.length()) {
+            val p = providers.getJSONObject(i)
+            if (key.isEmpty() && !p.optBoolean("has_key") && p.optString("base_url") == base) {
+                val models = p.getJSONArray("models")
+                if ((0 until models.length()).any { models.optString(it) == model }) return p.getString("id")
+            }
+        }
+        val body = JSONObject().put("name", if (base == "http://127.0.0.1:8094/v1") "Nord Local" else java.net.URL(base).host)
+            .put("base_url", base).put("models", JSONArray().put(model))
+        if (key.isNotEmpty()) body.put("api_key", key)
+        return send("POST", "/api/providers", body, QUICK_MS).getString("id")
+    }
+
     fun conversations(): JSONArray = JSONArray(get("/api/conversations", QUICK_MS))
     override fun createConversation(body: JSONObject): JSONObject = send("POST", "/api/conversations", body, QUICK_MS)
     fun conversation(id: String): JSONObject = getJson("/api/conversations/" + seg(id), QUICK_MS)
