@@ -1007,7 +1007,6 @@ void Agent::append_round(const std::string & conv_id, Round & round, RunResult &
     json calls = json::array();
     for (const ChatToolCall & c : r.tool_calls)
         calls.push_back({{"id", c.id}, {"name", c.name}, {"arguments", c.arguments}});
-    if (run.provider_rate > 0) round.item["provider_rate"] = run.provider_rate;
     round.item["text"] = r.generated_text;
     round.item["reasoning"] = r.reasoning_text;
     round.item["streaming"] = false;
@@ -1090,6 +1089,7 @@ std::string Agent::run_rounds(Run & run, const std::string & conv_id) {
         }
         ++rounds;
         RunResult & r = out.result;
+        if (run.provider_rate > 0) round.item["provider_rate"] = run.provider_rate;
         append_round(conv_id, round, r);
         if (r.cancelled || run.stop.load()) {
             drop_cards(conv_id, round, 0, "denied", "Not done: the run was stopped.");
