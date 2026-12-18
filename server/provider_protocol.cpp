@@ -1,4 +1,5 @@
 #include "provider_protocol.h"
+#include <chrono>
 
 namespace bmoe::server {
 
@@ -78,6 +79,19 @@ void ProviderStream::line(const std::string & l) {
 
 void ProviderStream::chunk(const json & j) {
     if (!j.is_object()) return;
+    // Provider timing takes precedence. Otherwise measure the arrival interval
+    // of content and use the provider's actual completion count, never SSE packets.
+    if (j.contains("nord_tps") && j["nord_tps"].is_number()) {
+        const double v = j["nord_tps"].get<double>();
+        if (v > 0 && v < 100000) rate_ = v;
+    }
+    if (rate_ == 0 && j.contains("usage") && j["usage"].is_object() && last_s_ - first_s_ > 0.05) {
+        const auto & u = j["usage"];
+        if (u.contains("completion_tokens") && u["completion_tokens"].is_number_integer()) {
+            const double n = u["completion_tokens"].get<double>();
+            if (n > 1 && n < 10000000) rate_ = (n - 1) / (last_s_ - first_s_);
+        }
+    }
     if (j.contains("error")) {
         error_ = provider_error_message(j.dump());
         return;
@@ -90,6 +104,13 @@ void ProviderStream::chunk(const json & j) {
     const char * key = c.contains("delta") ? "delta" : "message";
     if (!c.contains(key) || !c[key].is_object()) return;
     const json & d = c[key];
+    for (const char * field : {"content", "reasoning_content", "tool_calls"}) {
+        if (d.contains(field) && !d[field].empty() && d[field] != "") {
+            last_s_ = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+            if (!first_s_) first_s_ = last_s_;
+            break;
+        }
+    }
     for (const char * rk : {"reasoning_content", "reasoning"})
         if (d.contains(rk) && d[rk].is_string() && !d[rk].get<std::string>().empty()) {
             reasoning_ += d[rk].get<std::string>();

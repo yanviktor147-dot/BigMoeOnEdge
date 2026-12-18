@@ -25,6 +25,7 @@ struct Agent::Run {
     bool remote = false;
     bool auto_deny = false;
     bool think = false;
+    double provider_rate = 0; // run thread only, reset per round
     bool failed = false; // run thread only
     int denied = 0;      // run thread only
     std::string root;

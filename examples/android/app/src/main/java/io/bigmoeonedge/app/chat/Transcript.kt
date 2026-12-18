@@ -19,13 +19,13 @@ object ItemReducer {
      * A `delta` event: what a streaming assistant item adds. A delta for an item not seen yet (the
      * stream was joined mid-answer, or its `item` event is still on the way) starts it.
      */
-    fun delta(items: List<ChatItem>, id: String, text: String?, reasoning: String?): List<ChatItem> {
+    fun delta(items: List<ChatItem>, id: String, text: String?, reasoning: String?, rate: Double = 0.0): List<ChatItem> {
         val i = items.indexOfFirst { it.id == id }
         if (i < 0) {
             return items + ChatItem(id, ChatItem.KIND_ASSISTANT, text = text.orEmpty(), reasoning = reasoning.orEmpty(), streaming = true)
         }
         val cur = items[i]
-        val next = cur.copy(text = cur.text + text.orEmpty(), reasoning = cur.reasoning + reasoning.orEmpty())
+        val next = cur.copy(providerRate = if (rate > 0) rate else cur.providerRate, text = cur.text + text.orEmpty(), reasoning = cur.reasoning + reasoning.orEmpty())
         return items.toMutableList().also { it[i] = next }
     }
 
@@ -38,6 +38,7 @@ object ItemReducer {
                 items, data.optString("item"),
                 data.takeIf { it.has("text") && !it.isNull("text") }?.optString("text"),
                 data.takeIf { it.has("reasoning") && !it.isNull("reasoning") }?.optString("reasoning"),
+                data.optDouble("provider_rate", 0.0),
             )
             else -> items
         }

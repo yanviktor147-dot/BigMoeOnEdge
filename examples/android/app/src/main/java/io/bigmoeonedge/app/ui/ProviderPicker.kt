@@ -43,7 +43,9 @@ private fun discoverModels(raw: String, key: String): List<String> {
 @Composable
 internal fun ProviderPicker(route: String, enabled: Boolean) {
     var show by remember { mutableStateOf(false) }
-    TextButton(onClick = { show = true }, enabled = enabled) {
+    TextButton(onClick = { show = true }, enabled = enabled,
+        colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current,
+            disabledContentColor = LocalContentColor.current.copy(alpha = 0.6f))) {
         Text(if (route.isBlank() || route == "local") "BigMoE ▾" else route.substringAfter('/').take(22) + " ▾", maxLines = 1)
     }
     if (!show) return

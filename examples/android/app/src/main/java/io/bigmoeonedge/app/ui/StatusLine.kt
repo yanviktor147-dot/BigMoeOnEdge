@@ -59,6 +59,7 @@ fun EngineStatusLine(onChat: Boolean, onOpenModels: () -> Unit, onOpenSetting: (
     val stop = (if (engine.stopping) Words.t("status.stopping") else Words.t("status.stop")) to { if (!engine.stopping) Engine.stopLoad() }
     // A measurement asked for on Machine, with a model loaded or not: it loads nothing after.
     val measuringOnly = engine.measuring && info?.state != "loading"
+    val route = chat.open?.route ?: chat.draftRoute
     val (text, action) = when {
         !engine.serverUp && engine.networkDenied -> engine.serverError.orEmpty() to toSettings
         !engine.serverUp -> (engine.serverError?.lineSequence()?.firstOrNull()?.take(120) ?: Words.t("buddy.unreachable")) to null
@@ -69,6 +70,7 @@ fun EngineStatusLine(onChat: Boolean, onOpenModels: () -> Unit, onOpenSetting: (
         info.state == "error" -> "${Words.t("status.error")}: ${info.error.take(120)}" to toModels.copy(first = Words.t("nav.models"))
         engine.stopped.isNotEmpty() ->
             (if (engine.stopped == EngineUi.STOPPED_MEASURE) Words.t("status.stopped.measure") else Words.t("status.stopped.load")) to (Words.t("action.dismiss") to { Engine.dismissStopped() })
+        onChat && route.contains("/") -> "Внешняя модель: ${route.substringAfter('/')}" to null
         info.model == null -> Words.t("buddy.noModel") to toModels
         info.generating && !(onChat && (chat.running || chat.sending)) ->
             Words.t("status.generating") to (Words.t("status.stop") to { scope.launch { Engine.cancel() }; Unit })

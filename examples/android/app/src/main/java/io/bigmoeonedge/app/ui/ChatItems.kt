@@ -135,7 +135,9 @@ private fun AssistantMessage(item: ChatItem, answerAgain: Boolean, enabled: Bool
         Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             if (item.reasoning.isNotEmpty()) ReasoningBlock(item.reasoning, openWhileStreaming = item.streaming && item.text.isEmpty())
             if (item.text.isNotEmpty()) SelectionContainer { ChatMarkdown(item.text) }
-            if (item.streaming) LiveRate()
+            if (item.providerRate > 0) {
+                Text("≈ " + TurnFigures.live(item.providerRate), style = FigureStyle, color = tokens.muted)
+            } else if (item.streaming) LiveRate()
             if (!item.streaming) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (item.text.isNotEmpty()) {

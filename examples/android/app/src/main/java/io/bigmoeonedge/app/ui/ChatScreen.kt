@@ -432,7 +432,9 @@ private fun EmptyChat(unsupported: Boolean) {
         StatusLogo(status.mood, 40.dp)
         Spacer(Modifier.height(16.dp))
         Text(
-            status.text, style = MaterialTheme.typography.bodyLarge, color = statusColour(status.mood),
+            if (engine.serverUp && (chat.open?.route ?: chat.draftRoute).contains("/"))
+                "Выбрана внешняя модель: " + (chat.open?.route ?: chat.draftRoute).substringAfter('/')
+            else status.text, style = MaterialTheme.typography.bodyLarge, color = statusColour(status.mood),
             textAlign = TextAlign.Center, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
         Spacer(Modifier.height(20.dp))

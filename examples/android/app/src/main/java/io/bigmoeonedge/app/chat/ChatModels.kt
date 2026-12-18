@@ -48,6 +48,7 @@ data class ChatItem(
     val file: String = "",
     /** How many bytes of arguments have arrived while the call is still being composed. */
     val bytes: Int = 0,
+    val providerRate: Double = 0.0,
 ) {
     companion object {
         const val KIND_USER = "user"
@@ -66,6 +67,7 @@ data class ChatItem(
         fun of(o: JSONObject): ChatItem = ChatItem(
             id = o.optString("id"),
             kind = o.optString("kind"),
+            providerRate = o.optDouble("provider_rate", 0.0),
             text = o.str("text"),
             reasoning = o.str("reasoning"),
             streaming = o.optBoolean("streaming", false),

@@ -573,7 +573,10 @@ ChatOutcome Agent::ask_provider(Run & run,
     r.method = "POST";
     r.url = base + "/chat/completions";
     r.token = key;
-    r.body = provider_request_json(req, model, true).dump(-1, ' ', false, json::error_handler_t::replace);
+    auto body = provider_request_json(req, model, true);
+    if (model == "qwen4-nord" || base == "https://api.openai.com/v1")
+        body["stream_options"] = {{"include_usage", true}};
+    r.body = body.dump(-1, ' ', false, json::error_handler_t::replace);
     r.content_type = "application/json";
     r.accept = "text/event-stream";
     r.timeout_s = k_provider_timeout_s;
@@ -588,6 +591,7 @@ ChatOutcome Agent::ask_provider(Run & run,
         [&](const char * d, size_t n) {
             if (raw.size() < k_tool_result_max_bytes) raw.append(d, std::min(n, k_tool_result_max_bytes - raw.size()));
             ps.feed(d, n);
+            run.provider_rate = ps.rate();
             if (ps.changed()) {
                 TokenMetrics tm;
                 tm.text = ps.text();
@@ -605,6 +609,7 @@ ChatOutcome Agent::ask_provider(Run & run,
         return out;
     }
     ps.finish_body(raw);
+    run.provider_rate = ps.rate();
     if (status >= 400 || (!ps.error().empty() && ps.text().empty() && ps.tool_calls().empty())) {
         out.status = 502;
         out.code = "provider_error";
@@ -888,6 +893,7 @@ Agent::stream_round(Run & run, const std::string & conv_id, const json & conv, c
             c.sent_arguments = whole;
         }
     };
+    run.provider_rate = 0;
     const auto on_token = [&](const TokenMetrics & m) {
         const std::string text = m.text.substr(0, complete_utf8_prefix_size(m.text));
         const std::string reasoning = m.reasoning.substr(0, complete_utf8_prefix_size(m.reasoning));
@@ -898,6 +904,7 @@ Agent::stream_round(Run & run, const std::string & conv_id, const json & conv, c
         }
         if (starts_with(text, round.sent_text) && starts_with(reasoning, round.sent_reasoning)) {
             json d{{"conversation", conv_id}, {"item", round.item_id}};
+            if (run.provider_rate > 0) d["provider_rate"] = run.provider_rate;
             if (text.size() > round.sent_text.size()) d["text"] = text.substr(round.sent_text.size());
             if (reasoning.size() > round.sent_reasoning.size())
                 d["reasoning"] = reasoning.substr(round.sent_reasoning.size());
@@ -1000,6 +1007,7 @@ void Agent::append_round(const std::string & conv_id, Round & round, RunResult &
     json calls = json::array();
     for (const ChatToolCall & c : r.tool_calls)
         calls.push_back({{"id", c.id}, {"name", c.name}, {"arguments", c.arguments}});
+    if (run.provider_rate > 0) round.item["provider_rate"] = run.provider_rate;
     round.item["text"] = r.generated_text;
     round.item["reasoning"] = r.reasoning_text;
     round.item["streaming"] = false;

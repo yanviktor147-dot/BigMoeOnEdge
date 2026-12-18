@@ -41,7 +41,10 @@ public:
         return c;
     }
 
+    double rate() const { return rate_; }
 private:
+    double rate_ = 0;
+    double first_s_ = 0, last_s_ = 0;
     void line(const std::string & l);
     void chunk(const json & j);
 
