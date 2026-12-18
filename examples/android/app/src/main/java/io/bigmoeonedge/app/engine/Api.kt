@@ -122,8 +122,9 @@ class Api(private val baseUrl: String, private val apiKey: String) : Conversatio
 
     // ── conversations (docs/agent.md): held by the server, plain chat under --chat-only ──
 
+    fun savedProviders(): JSONArray = JSONArray(get("/api/providers", QUICK_MS))
     fun ensureProvider(base: String, model: String, key: String): String {
-        val providers = JSONArray(get("/api/providers", QUICK_MS))
+        val providers = savedProviders()
         for (i in 0 until providers.length()) {
             val p = providers.getJSONObject(i)
             if (key.isEmpty() && !p.optBoolean("has_key") && p.optString("base_url") == base) {

@@ -40,6 +40,24 @@ private fun discoverModels(raw: String, key: String): List<String> {
     } finally { c.disconnect() }
 }
 
+private data class SavedSource(val id: String, val url: String, val model: String, val secured: Boolean) {
+    val route get() = "$id/$model"
+}
+
+private fun savedSources(): List<SavedSource> {
+    val data = Engine.api().savedProviders()
+    val result = mutableListOf<SavedSource>()
+    for (i in 0 until data.length()) {
+        val p = data.getJSONObject(i)
+        val names = p.optJSONArray("models") ?: continue
+        for (j in 0 until names.length()) {
+            val name = names.optString(j)
+            if (name.isNotBlank()) result.add(SavedSource(p.getString("id"), p.getString("base_url"), name, p.optBoolean("has_key")))
+        }
+    }
+    return result.asReversed()
+}
+
 @Composable
 internal fun ProviderPicker(route: String, enabled: Boolean) {
     var show by remember { mutableStateOf(false) }
@@ -49,14 +67,31 @@ internal fun ProviderPicker(route: String, enabled: Boolean) {
         Text(if (route.isBlank() || route == "local") "BigMoE ▾" else route.substringAfter('/').take(22) + " ▾", maxLines = 1)
     }
     if (!show) return
-    var base by remember { mutableStateOf("http://127.0.0.1:8094/v1") }
-    var model by remember { mutableStateOf("qwen4-nord") }
+    val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("external_sources", 0)
+    var sources by remember { mutableStateOf(emptyList<SavedSource>()) }
+    var selected by remember { mutableStateOf<SavedSource?>(null) }
+    var base by remember { mutableStateOf("") }
+    var model by remember { mutableStateOf("") }
     var key by remember { mutableStateOf("") }
     var models by remember { mutableStateOf(emptyList<String>()) }
-    var busy by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(true) }
     var note by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val chatId = remember { Chat.state.value.open?.id }
+    fun choose(p: SavedSource?) {
+        selected = p; base = p?.url.orEmpty(); model = p?.model.orEmpty()
+        key = ""; models = emptyList(); note = ""
+    }
+    LaunchedEffect(Unit) {
+        try {
+            sources = withContext(Dispatchers.IO) { savedSources() }
+            val last = prefs.getString("last_route", null)
+            choose(sources.find { it.route == route } ?: sources.find { it.route == last } ?: sources.firstOrNull())
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { note = "Не удалось прочитать профили. Откройте окно ещё раз." }
+        finally { busy = false }
+    }
+    val reuse = selected?.takeIf { it.url == base && it.model == model.trim() && key.isEmpty() }
     fun applyRoute(value: String) {
         if (Chat.state.value.open?.id != chatId || Chat.state.value.running || Chat.state.value.sending) {
             busy = false; note = "Разговор изменился. Откройте выбор заново."; return
@@ -64,17 +99,33 @@ internal fun ProviderPicker(route: String, enabled: Boolean) {
         busy = true
         Chat.setAgent(route = value) { ok -> scope.launch {
             busy = false
-            if (ok) { Chat.clearError(); show = false } else note = "Не удалось сохранить выбор"
+            if (ok) {
+                if (value != "local") prefs.edit().putString("last_route", value).apply()
+                Chat.clearError(); show = false
+            } else note = "Не удалось сохранить выбор"
         } }
     }
     AlertDialog(onDismissRequest = { if (!busy) show = false }, title = { Text("Источник модели") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(onClick = { applyRoute("local") }, enabled = !busy) { Text("Встроенный BigMoE") }
             Text("Nord / OpenAI-совместимый сервер")
-            OutlinedTextField(base, { base = it; models = emptyList(); key = ""; note = "" }, enabled = !busy, singleLine = true, label = { Text("Адрес API с /v1") })
-            OutlinedTextField(key, { key = it }, enabled = !busy, singleLine = true, label = { Text("Ключ провайдера (Nord: пусто)") }, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+            if (sources.isNotEmpty()) {
+                var expanded by remember { mutableStateOf(false) }
+                Box {
+                    OutlinedButton(enabled = !busy, onClick = { expanded = true }) { Text("Сохранённые подключения ▾") }
+                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        sources.forEach { p ->
+                            DropdownMenuItem(text = { Text("${p.model} · ${p.url} (${p.id})") }, onClick = { choose(p); expanded = false })
+                        }
+                        DropdownMenuItem(text = { Text("Новое подключение") }, onClick = { choose(null); expanded = false })
+                    }
+                }
+            }
+            OutlinedTextField(base, { selected = null; base = it; models = emptyList(); key = ""; note = "" }, enabled = !busy, singleLine = true, label = { Text("Адрес API с /v1") })
+            OutlinedTextField(key, { key = it }, enabled = !busy, singleLine = true, label = { Text(if (reuse?.secured == true) "Ключ сохранён • менять не нужно" else "Ключ провайдера (если нужен)") }, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
             OutlinedTextField(model, { model = it }, enabled = !busy, singleLine = true, label = { Text("Модель") })
-            TextButton(enabled = !busy, onClick = {
+            if (reuse?.secured == true) Text("Подключить — с сохранённым ключом. Для нового запроса списка моделей введите ключ.")
+            TextButton(enabled = !busy && reuse?.secured != true && base.isNotBlank(), onClick = {
                 busy = true; note = "Получаю список…"
                 scope.launch {
                     try {
@@ -89,12 +140,12 @@ internal fun ProviderPicker(route: String, enabled: Boolean) {
             Text("При отправке сообщения история разговора и контекст агента передаются на $base. Введённый ключ сохранится у провайдера в BigMoE.")
         }
     }, confirmButton = {
-        TextButton(enabled = !busy && model.isNotBlank(), onClick = {
+        TextButton(enabled = !busy && base.isNotBlank() && model.isNotBlank(), onClick = {
             busy = true
             scope.launch {
                 try {
                     val name = model.trim()
-                    val id = withContext(Dispatchers.IO) { Engine.api().ensureProvider(checkedBase(base), name, key) }
+                    val id = reuse?.id ?: withContext(Dispatchers.IO) { Engine.api().ensureProvider(checkedBase(base), name, key) }
                     applyRoute("$id/$name")
                 } catch (e: Exception) { busy = false; note = e.message ?: "Ошибка сохранения" }
             }
